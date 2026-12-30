@@ -1,0 +1,33 @@
+{
+  "name": "pinlab",
+  "version": "1.0.0",
+  "description": "Interactive STM32F103C8 learning lab",
+  "scripts": {
+    "test": "node --test",
+    "dev": "vite",
+    "build": "vite build",
+    "format": "prettier --write src vite.config.js"
+  },
+  "type": "module",
+  "dependencies": {
+    "@codemirror/autocomplete": "^6.20.4",
+    "@codemirror/commands": "^6.11.2",
+    "@codemirror/lang-cpp": "^6.0.3",
+    "@codemirror/language": "^6.13.1",
+    "@codemirror/search": "^6.7.3",
+    "@codemirror/state": "^6.7.6",
+    "@codemirror/view": "^6.44.5",
+    "@fontsource-variable/jetbrains-mono": "^6.0.1",
+    "@fontsource-variable/plus-jakarta-sans": "^6.0.1",
+    "@lezer/highlight": "^1.2.5",
+    "lucide-react": "^1.96.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^6.4.0",
+    "prettier": "^3.10.3",
+    "vite": "^8.4.6"
+  },
+  "private": true
+}

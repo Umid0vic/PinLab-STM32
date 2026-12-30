@@ -1,0 +1,56 @@
+.bread-mat {
+  --bm-case: #f7fbff;
+  --bm-edge: #afc8e4;
+  --bm-panel: #e0edf7;
+  --bm-plastic: #ffffff;
+  --bm-well: #b6cce3;
+  --bm-slot: #344c70;
+  --bm-type: #466488;
+  --bm-tick: #233e72;
+  --bm-hot: #cf4129;
+  --bm-cold: #0e5db0;
+  --bm-hot-strip: #ffede6;
+  --bm-cold-strip: #e1f1ff;
+  pointer-events: none;
+  user-select: none;
+  font: 650 11px var(--mono, monospace);
+  text-anchor: middle;
+  fill: var(--bm-type);
+}
+
+/* Keep the physical board light in both themes, with softer plastic at night. */
+html[data-theme='dark'] .bread-mat {
+  --bm-case: #d3e2f1;
+  --bm-edge: #8ca9cd;
+  --bm-panel: #bdcfe5;
+  --bm-plastic: #e7f2fc;
+  --bm-well: #8ca7c5;
+  --bm-slot: #27395c;
+  --bm-type: #344f76;
+  --bm-tick: #1a3562;
+  --bm-hot: #ae3125;
+  --bm-cold: #0d4695;
+  --bm-hot-strip: #efd7d6;
+  --bm-cold-strip: #c1e0f6;
+}
+
+.bread-mat .bread-index {
+  font-size: 9.6px;
+  letter-spacing: -0.5px;
+}
+.bread-mat .bread-major {
+  font-size: 11px;
+  font-weight: 800;
+  fill: var(--bm-tick);
+}
+.bread-part {
+  user-select: none;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.bread-part text {
+  font-family: var(--mono, monospace);
+  font-weight: 800;
+  text-anchor: middle;
+  pointer-events: none;
+}

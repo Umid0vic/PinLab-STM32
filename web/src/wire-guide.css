@@ -1,0 +1,213 @@
+.wireGuide {
+  container-type: inline-size;
+}
+.wireGuide .wireTools {
+  display: flex;
+  gap: 7px;
+  flex-wrap: wrap;
+  margin-bottom: 20px;
+}
+.wireTools .compact {
+  min-height: 36px;
+  height: auto;
+  font-size: 12.5px;
+  gap: 5px;
+  padding: 7px 10px;
+  flex-grow: 1;
+}
+.wireTools .compact:first-child {
+  color: var(--blue);
+}
+.wireTools .wireClear:enabled:hover {
+  background: var(--red-soft);
+  color: var(--red);
+  border-color: color-mix(in srgb, var(--red) 40%, var(--line));
+}
+.wireCount,
+.wireHeading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.wireCount {
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  margin: 0 0 10px;
+  color: var(--body);
+}
+.wireCount strong {
+  color: var(--ink);
+  font-weight: 680;
+}
+.wireDevice {
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  padding: 0 14px 5px;
+  margin-bottom: 14px;
+  box-shadow: var(--shadow);
+}
+.wireHeading {
+  background: var(--panel);
+  border-bottom: 1px solid var(--line);
+  border-radius: 11px 11px 0 0;
+  padding: 12px 14px;
+  margin-inline: -14px;
+}
+.wireHeading h3 {
+  margin: 0;
+  font-size: 15px;
+  letter-spacing: -0.25px;
+  font-weight: 690;
+}
+.wireState,
+.wireIssue {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--amber);
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.45;
+}
+.wireState svg,
+.wireIssue svg {
+  flex: none;
+}
+.wireState[data-ready='true'] {
+  color: var(--green);
+}
+.wireRow {
+  display: grid;
+  grid-template-columns: 67px minmax(0, 1fr) 77px;
+  gap: 5px 8px;
+  align-items: center;
+  padding-block: 9px;
+}
+.wireRow + .wireRow {
+  border-top: 1px solid var(--line-soft);
+}
+.wireLabels {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 590;
+}
+.wireLabels span:last-child {
+  text-align: center;
+}
+.wireRow label {
+  font: 610 13px var(--mono);
+  cursor: pointer;
+}
+.wireRow select {
+  min-width: 0;
+  width: 100%;
+  height: 36px;
+  padding-inline: 8px 4px;
+  border: 1px solid var(--line-strong);
+  border-radius: 7px;
+  background: var(--surface);
+  color: var(--ink);
+  font: 570 13px var(--type);
+  cursor: pointer;
+}
+.wireRow select:hover {
+  border-color: var(--blue);
+}
+.wireRow select[aria-invalid='true'] {
+  border-color: color-mix(in srgb, var(--amber) 50%, var(--line));
+}
+.wireTarget {
+  font: 560 12.5px var(--mono);
+  min-height: 33px;
+  border-radius: 6px;
+  color: var(--blue);
+  background: var(--blue-soft);
+}
+.wireTarget:enabled:hover {
+  box-shadow: inset 0 0 0 1px var(--blue);
+}
+.wireTarget:disabled {
+  opacity: 1;
+  background: transparent;
+  color: var(--muted);
+}
+.wireIssue {
+  grid-column: 2 / -1;
+  align-items: baseline;
+  font-size: 12px;
+  font-weight: 540;
+}
+.wireIssue svg {
+  transform: translateY(2px);
+}
+.wireIssue[data-wrong='true'],
+.wireProblem,
+.wireDevice .wireProblem,
+.pinWires small {
+  color: var(--red);
+}
+.wireGuide .wireTip {
+  color: var(--body);
+  font-size: 13px;
+  line-height: 1.6;
+}
+.pinWires {
+  padding: 0;
+  list-style: none;
+}
+.pinWires li {
+  border-bottom: 1px solid var(--line);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 8px;
+  padding: 9px 0;
+}
+.pinWires strong {
+  color: var(--ink);
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.pinWires code {
+  color: var(--blue);
+  font-size: 13px;
+}
+.pinWires small {
+  grid-column: 1 / -1;
+  font-size: 12.5px;
+}
+.editWiring {
+  margin-bottom: 14px;
+}
+@container (max-width: 375px) {
+  .wireTools .wireClear {
+    flex-basis: 100%;
+  }
+  .wireRow {
+    grid-template-columns: 55px minmax(0, 1fr) 66px;
+    gap: 5px;
+  }
+  .wireLabels {
+    font-size: 11.5px;
+  }
+  .wireRow select {
+    font-size: 12.5px;
+    padding-inline: 4px 0;
+  }
+}
+@container (max-width: 310px) {
+  .wireDevice {
+    padding-inline: 10px;
+  }
+  .wireHeading {
+    padding-inline: 10px;
+    margin-inline: -10px;
+  }
+  .wireState {
+    font-size: 12px;
+  }
+  .wireRow {
+    grid-template-columns: 50px minmax(0, 1fr) 62px;
+  }
+}

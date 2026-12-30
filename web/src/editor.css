@@ -1,0 +1,586 @@
+/* One palette for highlighted source, search, completions and the debugger.
+   The editor is a split pane, so the available width can differ from 100vw. */
+:root {
+  --code-adjust: 0px;
+}
+.editor {
+  --code-keyword: #893393;
+  --code-type: #145ba5;
+  --code-call: #224dc5;
+  --code-symbol: #434e7e;
+  --code-string: #007452;
+  --code-number: #b44800;
+  --code-directive: #693abb;
+  --code-comment: #636f95;
+  --code-selected: #c3dfff;
+  --code-match: #ffb5705c;
+  --code-break: #d8403d;
+  background: var(--surface);
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+}
+.editor .cm-editor {
+  height: 100%;
+}
+.editor .cm-editor.cm-focused {
+  outline: none;
+}
+html[data-theme='dark'] .editor {
+  --code-keyword: #dda4ff;
+  --code-type: #88d7ff;
+  --code-call: #a3ccff;
+  --code-symbol: #c5d5ff;
+  --code-string: #86f2c5;
+  --code-number: #ffb27b;
+  --code-directive: #cbb2ff;
+  --code-comment: #a1b5df;
+  --code-selected: #35518a;
+  --code-match: #ff9b343b;
+  --code-break: #ff7770;
+}
+.editor .cm-editor .cm-scroller {
+  font: 450 calc(clamp(12.5px, 11px + 0.5cqi, 15px) + var(--code-adjust)) / 1.6 var(--mono);
+  font-variant-ligatures: none;
+  color: var(--ink);
+  overflow: auto;
+  tab-size: 4;
+  scrollbar-color: var(--line-strong) transparent;
+  scrollbar-width: thin;
+}
+.editor .cm-editor .cm-content {
+  caret-color: var(--ink);
+  padding-block: 1em 2em;
+  /* The em inset makes font size changes observable even in short files.
+     CodeMirror then remeasures the line numbers and breakpoint locations. */
+  min-height: calc(100% - 1em);
+}
+.editor .cm-content::selection,
+.editor .cm-content *::selection {
+  color: var(--ink);
+}
+.editor .cm-editor .cm-line {
+  padding-inline: clamp(6px, 1.5cqi, 12px) clamp(8px, 2cqi, 20px);
+}
+.editor .cm-editor .cm-gutters {
+  border: none;
+  background: var(--surface);
+  color: var(--muted);
+  font-weight: 400;
+}
+.editor .cm-editor .cm-lineNumbers .cm-gutterElement {
+  min-width: 2.4em;
+  font-size: 0.9em;
+  line-height: 1.78;
+  padding-inline: 0.2em 0.6em;
+}
+.editor .cm-editor .breaks {
+  min-width: 1.4em;
+}
+.editor .cm-editor .breakDot {
+  display: block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--code-break);
+  margin: calc(0.8em - 5px) auto;
+}
+.editor[data-breakpoints='false'] .cm-lineNumbers {
+  margin-left: 0.7em;
+}
+.editor[data-breakpoints='true'] .cm-gutters {
+  cursor: pointer;
+}
+.editor[data-breakpoints='true'] .cm-gutterElement:hover {
+  color: var(--code-break);
+}
+.editor .cm-editor :is(.cm-activeLineGutter, .cm-activeLine) {
+  background: transparent;
+}
+.editor .cm-focused .cm-activeLineGutter {
+  color: var(--ink);
+  font-weight: 650;
+}
+.editor .cm-focused .cm-activeLine {
+  background: color-mix(in srgb, var(--hover) 55%, transparent);
+}
+.editor .cm-editor .pausedLine {
+  background: color-mix(in srgb, var(--code-number) 13%, transparent);
+  box-shadow: inset 3px 0 var(--code-number);
+}
+.editor .cm-editor .errorLine {
+  background: color-mix(in srgb, var(--code-break) 14%, transparent);
+  box-shadow: inset 3px 0 var(--code-break);
+}
+.editor .cm-editor :is(.cm-cursor, .cm-dropCursor) {
+  border-left-color: var(--ink);
+}
+.editor .cm-editor .cm-selectionBackground,
+.editor .cm-editor.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground {
+  background: var(--code-selected);
+}
+.editor .cm-editor :is(.cm-selectionMatch, .cm-matchingBracket) {
+  background: color-mix(in srgb, var(--blue) 16%, transparent);
+}
+.editor .cm-editor.cm-focused .cm-matchingBracket {
+  outline: 1px solid var(--blue);
+}
+.editor .cm-editor .cm-nonmatchingBracket,
+.editor .cm-editor .cm-specialChar {
+  color: var(--red);
+  background: var(--red-soft);
+}
+.editor .cm-editor .cm-searchMatch {
+  background: var(--code-match);
+}
+.editor .cm-editor .cm-searchMatch-selected {
+  background: var(--code-match);
+  outline: 1px solid var(--amber);
+}
+
+/* CodeMirror's built-in Find/Replace and Go to Line panels. */
+.editor .cm-editor .cm-panels {
+  background: var(--panel);
+  border-color: var(--line);
+  color: var(--ink);
+  font-size: 12px;
+  flex: none;
+  max-height: 72%;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.editor .cm-editor .cm-panel {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  padding: 8px 36px 8px 10px;
+}
+.editor .cm-panel br {
+  display: none;
+}
+.editor .cm-editor .cm-panel label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+  font-size: inherit;
+  color: var(--muted);
+}
+.editor .cm-editor .cm-panel.cm-search label {
+  order: 1;
+  cursor: pointer;
+  padding-right: 5px;
+}
+.editor .cm-editor .cm-panel input[type='checkbox'] {
+  margin: 0;
+  accent-color: var(--blue);
+  cursor: pointer;
+}
+.editor .cm-editor .cm-panel :is(.cm-textfield, .cm-button) {
+  border: 1px solid var(--line-strong);
+  border-radius: 5px;
+  background: var(--surface);
+  font-size: inherit;
+  height: 28px;
+  padding: 0 7px;
+  margin: 0;
+}
+.editor .cm-editor .cm-panel .cm-textfield {
+  min-width: 0;
+  font-family: var(--mono);
+  flex: 1 1 max(48px, 100% - 164px);
+}
+.editor .cm-editor .cm-panel .cm-textfield::placeholder {
+  color: var(--muted);
+}
+.editor .cm-editor .cm-panel input:focus {
+  outline: 2px solid var(--focus);
+  outline-offset: -1px;
+}
+.editor .cm-editor .cm-panel [name='close'] {
+  width: 26px;
+  height: 28px;
+  top: 8px;
+  right: 5px;
+  border-radius: 5px;
+  font-size: 18px;
+}
+.editor .cm-editor .cm-panel button:hover {
+  background: var(--hover);
+}
+.editor .cm-editor .cm-tooltip {
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  color: var(--ink);
+  border-radius: 7px;
+  box-shadow: var(--lift);
+  font-family: var(--mono);
+  font-size: calc(13px + var(--code-adjust));
+}
+.editor .cm-editor .cm-tooltip-autocomplete > ul {
+  border-radius: inherit;
+  font: inherit;
+  max-width: min(94cqi, 560px);
+  min-width: min(94cqi, 240px);
+  scrollbar-width: thin;
+}
+.editor .cm-editor .cm-tooltip-autocomplete > ul > li {
+  padding: 5px 8px;
+  line-height: 1.35;
+}
+.editor .cm-editor .cm-tooltip-autocomplete li:hover {
+  background: var(--hover);
+}
+.editor .cm-editor .cm-tooltip-autocomplete > ul > li[aria-selected] {
+  background: var(--blue-soft);
+  color: var(--ink);
+}
+.editor .cm-completionMatchedText {
+  color: var(--blue);
+  text-decoration: none;
+  font-weight: 700;
+}
+
+/* The terminal keeps its own contrast and dark controls in both themes. */
+.monitor {
+  container: monitor / size;
+  color-scheme: dark;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  --dim: #c3d3f4;
+  --terminal-orange: #ffb478;
+  --terminal-sky: #a7d6ff;
+  --terminal-mint: #83f1cf;
+  --terminal-edge: #364883;
+  --terminal-pad: clamp(10px, 3cqi, 20px);
+  background: #1b2558;
+  color: #f3f7ff;
+  font-variant-numeric: tabular-nums;
+}
+.monitor .monitorBar {
+  background: #243269;
+  color: var(--dim);
+  flex: none;
+  height: var(--monitor-bar, 44px);
+  border-block: 1px solid var(--terminal-edge);
+  gap: 2px;
+  padding-inline: clamp(4px, 1.5cqi, 14px);
+}
+.monitor.collapsed .monitorBar {
+  height: 100%;
+}
+.monitor .monitorBar button {
+  align-self: stretch;
+  padding: 0 clamp(6px, 1.45cqi, 14px);
+  gap: 6px;
+  font-size: clamp(12px, 11px + 0.28cqi, 13px);
+  font-weight: 550;
+  letter-spacing: -0.08px;
+}
+.monitor .monitorBar button.current {
+  color: white;
+  box-shadow: inset 0 -2px var(--accent);
+}
+.monitor .monitorBar button.current svg {
+  color: var(--terminal-orange);
+}
+.monitor .monitorBar .spacer ~ button {
+  width: 32px;
+  flex: none;
+  padding: 0;
+}
+.monitor .monitorBar button:enabled:hover,
+.monitor .send button:enabled:hover {
+  background: #ffffff0f;
+  color: white;
+}
+.monitor :is(button, select):focus-visible {
+  outline: 2px solid #a3ccff;
+  outline-offset: -2px;
+}
+.monitor .tabShort {
+  display: none;
+}
+.monitor :is(.stream, .regScroll) {
+  flex: 1;
+  overflow: auto;
+  font: 430 13px/1.7 var(--mono);
+  padding: 10px var(--terminal-pad);
+  scrollbar-color: #50659f transparent;
+  scrollbar-width: thin;
+  overflow-wrap: anywhere;
+  min-height: 0;
+}
+/* Size the scroll area in whole text lines to avoid clipping the first
+   visible timestamp when following the tail of a long log. */
+.monitor .logViewport {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  flex: 1;
+  min-height: 0;
+  padding-block: 5px;
+}
+.monitor .logViewport .stream {
+  padding-block: 0;
+  max-height: round(down, 100%, 1lh);
+}
+.empty,
+.monitor .disasm,
+.monitor .reggrid > div {
+  color: var(--dim, var(--muted));
+}
+.monitor .message {
+  display: flex;
+  gap: clamp(8px, 2cqi, 16px);
+  white-space: pre-wrap;
+  align-items: baseline;
+}
+.monitor .message time {
+  white-space: pre;
+  flex: none;
+  color: var(--terminal-sky);
+}
+.monitor .message b.OFF {
+  color: var(--dim);
+}
+.monitor .message b,
+.monitor .disasm strong {
+  font-weight: 550;
+}
+.monitor .stream pre {
+  white-space: pre-wrap;
+  line-height: 1.6;
+}
+.monitor .stream pre.error {
+  color: #ffaba5;
+}
+.monitor .message b.ON,
+.monitor .plotLegend span {
+  color: var(--terminal-mint);
+}
+.monitor .stream pre.warn,
+.monitor .disasm strong,
+.monitor .scope,
+.monitor .scope select {
+  color: var(--terminal-orange);
+}
+.monitor .message span {
+  min-width: 0;
+}
+.monitor .trace strong {
+  font: 600 11px/1.55 var(--mono);
+  letter-spacing: 0.3px;
+  white-space: nowrap;
+  border-radius: 4px;
+  padding: 0 5px;
+}
+.monitor .trace .I2C1 {
+  background: #164557;
+  color: var(--terminal-mint);
+}
+.monitor .trace .SPI1 {
+  background: #43366b;
+  color: #ddc7ff;
+}
+.monitor .trace .DMA1 {
+  background: #203d72;
+  color: var(--terminal-sky);
+}
+.monitor .send {
+  background: #233267;
+  color: var(--dim);
+  min-height: 36px;
+  border-radius: 7px;
+  border: 1px solid #475c9c;
+  margin: 0 calc(var(--terminal-pad) - 3px) 12px;
+  padding-inline: 8px 3px;
+  gap: 5px;
+}
+.monitor .send input {
+  font: 13px var(--mono);
+  flex: 1;
+  min-width: 0;
+  height: 32px;
+  background: transparent;
+  border: none;
+  color: white;
+}
+.monitor .send input::placeholder {
+  color: #aec2e9;
+}
+.monitor .send:focus-within {
+  border-color: #a3ccff;
+}
+.monitor .send button {
+  border-radius: 5px;
+  color: var(--terminal-orange);
+  width: 32px;
+  height: 28px;
+}
+.monitor .disasm {
+  gap: 10px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--terminal-edge);
+}
+.monitor .disasm code {
+  white-space: nowrap;
+}
+.monitor .fmt {
+  background: #344887;
+  color: white;
+  margin-left: auto;
+  font-size: 11px;
+  border-radius: 4px;
+  padding: 4px 9px;
+  line-height: 1.5;
+}
+.monitor .fmt:hover {
+  background: #465ea4;
+}
+.monitor .regtitle {
+  margin-top: 6px;
+  font: 600 12px var(--type);
+}
+.monitor .reggrid {
+  display: grid;
+  margin: 10px 0;
+  gap: 4px 20px;
+  font-size: clamp(12px, 11px + 0.3cqi, 13px);
+}
+.monitor .grid0 {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17ch), 1fr));
+}
+.monitor .grid1 {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 25ch), 1fr));
+}
+.monitor .reggrid > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+}
+.monitor .reggrid code {
+  color: #f3f7ff;
+}
+.monitor .scope {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  flex: 1;
+  font: 12px var(--mono);
+  padding: 9px var(--terminal-pad);
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.monitor .scope .plotLegend {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+.monitor .scope select {
+  min-width: 0;
+  border: 1px solid #475c9c;
+  background: #233267;
+  border-radius: 4px;
+  padding: 4px;
+}
+.monitor .scope .plotLegend span {
+  margin-left: auto;
+}
+.monitor .scope small {
+  font: inherit;
+}
+.monitor .scope svg {
+  flex: 1;
+  width: 100%;
+  min-height: 42px;
+}
+.monitor .scope .axis {
+  display: flex;
+  justify-content: space-between;
+  color: var(--dim);
+  font-size: 11px;
+}
+
+/* Adapt to split resizing, even on a wide desktop. Keep the monitor actions
+   available on small screens by abbreviating labels before hiding text. */
+@container monitor (width < 560px) {
+  .monitor .monitorTab:first-child .tabTitle {
+    display: none;
+  }
+  .monitor .monitorTab:first-child .tabShort {
+    display: inline;
+  }
+  .monitor :is(.stream, .regScroll) {
+    font-size: 12.5px;
+  }
+}
+@container monitor (width < 485px) {
+  .monitor .monitorBar button.monitorTab svg {
+    display: none;
+  }
+}
+@container monitor (width < 370px) {
+  .monitor .monitorTab .tabTitle,
+  .monitor .scope small {
+    display: none;
+  }
+  .monitor .monitorTab .tabShort {
+    display: inline;
+  }
+  .monitor .monitorBar button {
+    padding-inline: 5px;
+  }
+  .monitor .reggrid {
+    column-gap: 12px;
+  }
+  .monitor :is(.stream, .regScroll) {
+    font-size: 12px;
+  }
+}
+@container monitor (width < 305px) {
+  .monitor .monitorBar .monitorTab .tabShort {
+    display: none;
+  }
+  .monitor .monitorBar button.monitorTab svg {
+    display: block;
+  }
+  .monitor .monitorBar button.monitorTab {
+    width: 32px;
+  }
+}
+@container monitor (height < 195px) {
+  .monitor:not(.collapsed) .monitorBar {
+    height: 38px;
+  }
+  .monitor :is(.stream, .regScroll, .scope) {
+    padding-block: 6px;
+  }
+  .monitor .send {
+    margin-bottom: 6px;
+    min-height: 30px;
+  }
+  .monitor .send input {
+    height: 28px;
+  }
+}
+@container monitor (height < 140px) {
+  .monitor:not(.collapsed) .monitorBar {
+    height: 32px;
+  }
+  .monitor .stream {
+    padding-block: 4px;
+    line-height: 1.5;
+  }
+  .monitor .scope .axis {
+    display: none;
+  }
+  .monitor .scope svg {
+    min-height: 32px;
+  }
+}

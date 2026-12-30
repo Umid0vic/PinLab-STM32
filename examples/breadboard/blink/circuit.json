@@ -1,0 +1,50 @@
+{
+  "format": "PinLab/1",
+  "parts": [
+    {
+      "id": "W1",
+      "kind": "wire",
+      "pins": [
+        "GND",
+        "T-5"
+      ],
+      "color": "black"
+    },
+    {
+      "id": "W2",
+      "kind": "wire",
+      "pins": [
+        "PB0",
+        "A13"
+      ],
+      "color": "blue"
+    },
+    {
+      "id": "R1",
+      "kind": "resistor",
+      "pins": [
+        "C13",
+        "C17"
+      ],
+      "value": 330
+    },
+    {
+      "id": "D1",
+      "kind": "led",
+      "pins": [
+        "E17",
+        "E19"
+      ],
+      "color": "red"
+    },
+    {
+      "id": "W3",
+      "kind": "wire",
+      "pins": [
+        "A19",
+        "T-19"
+      ],
+      "color": "black"
+    }
+  ]
+}

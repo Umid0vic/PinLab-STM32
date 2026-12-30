@@ -1,0 +1,279 @@
+.cubeTools {
+  width: min(490px, 100vw);
+}
+.cubeTools .drawerBody {
+  overflow-wrap: anywhere;
+  scroll-padding: 16px;
+}
+.dropCube {
+  flex-direction: column;
+  width: 100%;
+  padding: clamp(16px, 3.2dvh, 26px) 12px;
+  border: 1.5px dashed var(--line-strong);
+  border-radius: 12px;
+  background: var(--panel);
+  gap: 6px;
+  color: var(--ink);
+  white-space: normal;
+}
+.dropCube svg {
+  margin-bottom: 5px;
+  color: var(--blue);
+}
+.dropCube b {
+  font-size: 14px;
+  letter-spacing: -0.15px;
+  font-weight: 610;
+}
+.dropCube:enabled:hover,
+.dropCube:focus-visible,
+.dropCube[data-dragging='true'] {
+  background: var(--blue-soft);
+  border-color: var(--blue);
+}
+.dropCube > * {
+  pointer-events: none;
+}
+.dropCube span,
+.cubeTools small {
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.55;
+  white-space: normal;
+}
+.cubeTools .cubeSample,
+.cubeEntry {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13.5px;
+  border-bottom: 1px solid var(--line-soft);
+  padding: 7px 0;
+}
+.cubeSample a,
+.cubeEntry button:last-child:not(:only-child) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  border-radius: 7px;
+  color: var(--muted);
+}
+.cubeSample button,
+.cubeEntry button:first-child {
+  min-width: 0;
+  min-height: 36px;
+  flex: 1;
+  justify-content: flex-start;
+  color: var(--blue);
+  font-weight: 560;
+  white-space: normal;
+  text-align: left;
+  border-radius: 6px;
+}
+.cubeEntry button span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.cubeEntry button small {
+  flex-shrink: 0;
+  margin-left: auto;
+  font-size: 11.5px;
+  font-family: var(--mono);
+}
+.cubeSample button:enabled:hover,
+.cubeEntry button:first-child:enabled:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.cubeEntry button:last-child:not(:only-child):enabled:hover {
+  color: var(--red);
+  background: var(--red-soft);
+}
+.cubeSample a:hover {
+  background: var(--hover);
+  color: var(--blue);
+}
+.cubeReport,
+.cubeDigest {
+  overflow-wrap: anywhere;
+  border-radius: 10px;
+  padding: 15px 17px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--body);
+  margin: 18px 0 8px;
+  line-height: 1.55;
+  font-size: 13px;
+}
+.cubeReport strong,
+.cubeDigest strong {
+  display: block;
+  color: var(--ink);
+  font-weight: 620;
+  font-size: 15px;
+  letter-spacing: -0.2px;
+  margin-bottom: 4px;
+}
+.cubeTools .cubeReport p,
+.cubeTools .cubeWarning {
+  font-size: 13px;
+  margin: 8px 0;
+}
+.cubeWarning {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  padding: 9px 10px;
+  background: var(--amber-soft);
+  color: var(--amber);
+  border-radius: 7px;
+}
+.cubeWarning svg {
+  flex-shrink: 0;
+  transform: translateY(2px);
+}
+.cubeTools [role='alert'] {
+  color: var(--red);
+  background: var(--red-soft);
+}
+.cubePins div {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr) minmax(0, 0.7fr);
+  border-top: 1px solid var(--line);
+  padding: 7px 0;
+  gap: 6px;
+  line-height: 1.45;
+}
+.cubePins code {
+  font: 560 12.5px var(--mono);
+  color: var(--blue);
+}
+.cubePins b {
+  font-weight: 560;
+  text-align: right;
+  color: var(--ink);
+}
+.cubeReport summary {
+  font-weight: 570;
+  color: var(--ink);
+  padding: 7px 0;
+}
+.cubeReport summary:hover {
+  color: var(--blue);
+}
+.cubeDigest small,
+.cubeDigest code {
+  font-size: 12.5px;
+  display: block;
+}
+.cubeDigest small {
+  margin: 8px 0 4px;
+}
+.cubeDigest code {
+  user-select: all;
+}
+.hardwareCallout {
+  background: var(--blue-soft);
+  color: var(--blue);
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 16px;
+  border-radius: 10px;
+}
+.hardwareCallout svg {
+  flex-shrink: 0;
+}
+.cubeTools .hardwareCallout p {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--body);
+}
+.firmwareInfo {
+  min-height: 0;
+  overflow: auto;
+  padding: clamp(16px, 3vw, 28px);
+  overflow-wrap: anywhere;
+  background: var(--surface);
+  color: var(--ink);
+  scrollbar-width: thin;
+}
+.firmwareInfo svg {
+  color: var(--blue);
+}
+.firmwareInfo h3 {
+  margin: 10px 0 4px;
+}
+.firmwareInfo p {
+  line-height: 1.6;
+  color: var(--body);
+  font-size: 13px;
+}
+.firmwareInfo dl {
+  margin: 16px 0;
+}
+.firmwareInfo dl div {
+  display: flex;
+  justify-content: space-between;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line-soft);
+  gap: 8px;
+  font-size: 13px;
+}
+.firmwareInfo dt {
+  color: var(--body);
+}
+.firmwareInfo dd {
+  font: 13px/1.45 var(--mono);
+  text-align: right;
+}
+.pop.cubeFiles button {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+.pop.cubeFiles {
+  max-height: 55dvh;
+}
+.projectFiles .driverTab span {
+  max-width: 145px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@media (max-width: 395px) {
+  .cubeReport,
+  .cubeDigest,
+  .hardwareCallout {
+    padding: 12px;
+  }
+  .cubePins div {
+    grid-template-columns: 44px minmax(0, 1fr);
+    gap: 2px 6px;
+  }
+  .cubePins b {
+    grid-column: 2;
+    text-align: left;
+  }
+  .cubePins b:empty {
+    display: none;
+  }
+  .dropCube span {
+    font-size: 11.5px;
+  }
+}
+@media (max-height: 500px) {
+  .cubeTools .dropCube {
+    padding-block: 12px;
+  }
+  .firmwareInfo {
+    padding-block: 14px;
+  }
+  .firmwareInfo dl div {
+    padding-block: 5px;
+  }
+}

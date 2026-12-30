@@ -1,0 +1,447 @@
+.scene {
+  --wire-ground-edge: #232d69;
+  --wire-ground: #232d69;
+  --wire-blue: #0d4695;
+  --circuit-tag: #bde8f7;
+  --circuit-tag-ink: #232d69;
+}
+
+html[data-theme='dark'] .scene {
+  --wire-ground-edge: #95d7f0;
+  --wire-ground: #40569a;
+  --wire-blue: #74bce0;
+  --circuit-tag: #314872;
+  --circuit-tag-ink: #bde8f7;
+}
+
+.circuitName {
+  font-size: 16px;
+  font-weight: 650;
+  letter-spacing: -0.28px;
+  fill: var(--ink, #232d69);
+  stroke: var(--canvas, #f7f8fa);
+  stroke-width: 3px;
+  paint-order: stroke;
+}
+.circuitTag {
+  fill: var(--circuit-tag);
+}
+.circuitPin {
+  font: 650 14px var(--mono);
+  fill: var(--circuit-tag-ink);
+}
+.svgAction:is(:hover, :focus-visible) .circuitTag {
+  fill: #ff7800;
+}
+.svgAction:is(:hover, :focus-visible) .circuitPin {
+  fill: #151f4d;
+}
+.bp-contact {
+  fill: transparent;
+  stroke: transparent;
+  stroke-width: 1.8;
+}
+.bp-action:hover .bp-contact,
+.bp-action:focus-visible .bp-contact {
+  fill: rgba(165, 232, 255, 0.25);
+  stroke: white;
+}
+.bp-action:active .bp-contact {
+  fill: rgba(255, 255, 255, 0.5);
+}
+.bp-action:active .bp-push {
+  transform: translateY(1px) scale(0.93);
+}
+
+/* Canvas tools size to the split pane, independently of the editor width. */
+.canvas {
+  container: mat / inline-size;
+}
+.canvas .wireMode {
+  display: flex;
+  align-items: stretch;
+  height: 36px;
+  padding: 3px;
+  border-radius: 11px;
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  border: 1px solid var(--line-strong);
+  box-shadow: var(--shadow);
+}
+.wireMode button {
+  padding: 0 12px;
+  color: var(--body);
+  font-weight: 690;
+  font-size: 12.5px;
+  border-radius: 7px;
+}
+.wireMode button:hover {
+  background: var(--hover);
+}
+.wireMode button[aria-pressed='true'] {
+  background: var(--blue);
+  color: var(--surface);
+}
+.canvasTools {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.canvasTools .compact:not(.wires) {
+  padding-inline: 9px;
+}
+.canvasTools .wires b {
+  font: 700 11px/18px var(--mono);
+  min-width: 18px;
+  text-align: center;
+  color: var(--amber);
+  background: var(--amber-soft);
+  border-radius: 5px;
+}
+.canvas.manual .scene {
+  margin-bottom: 44px;
+}
+.wireHint {
+  position: absolute;
+  bottom: 62px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  width: max-content;
+  max-width: calc(100% - 24px);
+  gap: 8px;
+  background: var(--surface);
+  color: var(--body);
+  box-shadow: var(--shadow);
+  border-radius: 11px;
+  border: 1px solid var(--line);
+  padding: 3px 4px 3px 12px;
+  min-height: 34px;
+  font-size: 12.5px;
+  font-weight: 625;
+  line-height: 1.35;
+}
+.wireHint > svg {
+  color: var(--blue);
+  flex: none;
+}
+.wireHint > span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.wireHint.warn {
+  color: var(--red);
+}
+.wireHint button {
+  flex: none;
+  padding: 5px 8px;
+  min-height: 26px;
+  border-radius: 7px;
+  background: var(--panel);
+  font-size: 12px;
+  color: var(--blue);
+  gap: 5px;
+}
+.wireHint button:hover {
+  background: var(--hover);
+}
+.scene .svgAction.movable {
+  cursor: grab;
+}
+.scene .svgAction.movable.moving,
+.scene:has(.moving) {
+  cursor: grabbing;
+}
+.movable:hover .circuitPart,
+.moving .circuitPart {
+  filter: drop-shadow(0 3px 4px #06255738);
+}
+.scene .moving {
+  opacity: 0.85;
+}
+.scene .socket {
+  cursor: crosshair;
+  outline: none;
+}
+.socket .halo {
+  fill: var(--accent);
+  opacity: 0.55;
+}
+.socket .rim {
+  fill: #164b91;
+  stroke: #a5e4ff;
+  stroke-width: 1.7;
+}
+.socket .contact {
+  fill: #142553;
+  stroke: #fff;
+  stroke-width: 1;
+}
+.socket.linked .rim {
+  fill: #24316b;
+  stroke: #fff;
+}
+.socket.linked .contact {
+  fill: #95d7f0;
+  stroke: none;
+}
+.socket[data-socket*='/']:not(.linked) .rim {
+  fill: #fff;
+  stroke: #ff7800;
+  stroke-width: 2;
+}
+.socket[data-socket*='/']:not(.linked) .contact {
+  fill: #23386d;
+}
+.socket.fault .rim {
+  stroke: #ff856b;
+  fill: #9d281d;
+}
+.socket.fault .contact {
+  fill: white;
+}
+.socket:is(:hover, .lit, :focus-visible) .rim {
+  fill: #ff7800;
+  stroke: white;
+  stroke-width: 2.5;
+}
+.socket:is(:hover, .lit, :focus-visible) .contact {
+  fill: #202b62;
+  stroke: none;
+}
+.socket .ledTerminal {
+  font: 700 13px var(--mono);
+  stroke: var(--paper);
+  stroke-width: 3px;
+  paint-order: stroke;
+  fill: var(--ink);
+}
+.cableGlow {
+  stroke: none;
+  pointer-events: none;
+}
+.manual .patchWire:is(:hover, :focus-within, .selected) .cableGlow {
+  stroke: var(--accent);
+}
+.scene .patchWire .cutWire {
+  cursor: pointer;
+  pointer-events: stroke;
+}
+.openLabel .circuitTag {
+  fill: var(--amber-soft);
+}
+.openLabel .circuitPin {
+  fill: var(--amber);
+}
+.inputs .spec .openInput {
+  color: var(--amber);
+}
+.drawer .items button[data-add]:enabled:has(.partGrip) {
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.drawer .items button > span.partGrip {
+  display: grid;
+  place-items: center;
+  flex: 0 0 42px;
+  height: 46px;
+  color: var(--blue);
+  border-radius: 9px;
+  background: var(--panel);
+  touch-action: none;
+}
+.drawer.placing[open] {
+  width: 100vw;
+  background: none;
+  box-shadow: none;
+  animation: none;
+  cursor: grabbing;
+}
+.drawer.placing::backdrop {
+  background: transparent;
+}
+.drawer.placing .drawerTop,
+.drawer.placing .drawerBody > :not(.dropHint) {
+  opacity: 0;
+}
+.drawer.placing * {
+  cursor: grabbing !important;
+}
+.dropHint {
+  position: fixed;
+  left: 50%;
+  bottom: 10%;
+  width: max-content;
+  max-width: 90%;
+  transform: translateX(-50%);
+  background: var(--ink);
+  color: var(--surface);
+  padding: 10px 16px;
+  box-shadow: var(--lift);
+  font-weight: 650;
+  border-radius: 10px;
+}
+.canvas.receiving {
+  box-shadow: inset 0 0 0 3px var(--blue);
+}
+.dropPreview {
+  filter: drop-shadow(0 5px 8px #0e255655);
+}
+@container mat (max-width:530px) {
+  .canvasTop .boardName span {
+    display: none;
+  }
+  .canvasTop .boardName {
+    gap: 3px;
+  }
+  .canvasTop .wireMode button {
+    padding: 0 10px;
+  }
+  .wireHint {
+    font-size: 12px;
+    gap: 6px;
+  }
+}
+@container mat (max-width:422px) {
+  .canvas .canvasTools .compact {
+    padding-inline: 7px;
+  }
+  .canvas .canvasTools {
+    gap: 4px;
+  }
+  .canvas .canvasTop .compact.add {
+    padding-inline: 8px;
+    gap: 3px;
+  }
+  .canvas .canvasTop .wireMode button {
+    padding: 0 8px;
+    font-size: 12px;
+  }
+  .wireHint .clearLeads span {
+    display: none;
+  }
+  .wireHint .clearLeads::after {
+    content: 'Clear';
+  }
+}
+@container mat (max-width:370px) {
+  .canvas .canvasTools .wires span,
+  .canvasTop .boardName svg:last-child {
+    display: none;
+  }
+  .canvas .canvasTop .wireMode button {
+    padding: 0 7px;
+  }
+  .canvas .canvasBottom .zoom button:not(.percent) {
+    width: 27px;
+  }
+  .canvas .canvasBottom .zoom .percent {
+    width: 41px;
+  }
+  .wireHint {
+    font-size: 11.5px;
+    max-width: calc(100% - 16px);
+  }
+}
+@container mat (max-width:313px) {
+  .canvas .canvasTop .compact.add {
+    font-size: 0;
+    gap: 0;
+  }
+  .canvas .canvasBottom .zoom .percent,
+  .canvas .canvasBottom .wires b {
+    display: none;
+  }
+}
+@media (max-height: 680px) {
+  .canvas .wireMode {
+    height: 31px;
+    padding: 2px;
+  }
+  .wireHint {
+    bottom: 52px;
+  }
+  .canvas.manual .scene {
+    margin-bottom: 40px;
+  }
+}
+@media (max-height: 470px) {
+  .canvas .wireMode {
+    height: 29px;
+  }
+  .canvas.manual .scene {
+    margin-bottom: 4px;
+  }
+  .canvas.manual .canvasBottom .zoom .percent {
+    display: none;
+  }
+  .canvas .wireHint {
+    bottom: 6px;
+    max-width: calc(100% - 414px);
+    min-height: 28px;
+    padding-block: 0;
+    left: calc(50% - 85px);
+  }
+  .wireHint button {
+    min-height: 23px;
+    padding: 3px 5px;
+  }
+  .wireHint .clearLeads span {
+    display: none;
+  }
+  @container mat (max-width:760px) {
+    .canvas.manual .canvasTools .breadLink span {
+      display: none;
+    }
+    .canvas .wireHint {
+      max-width: calc(100% - 340px);
+      left: calc(50% - 50px);
+    }
+  }
+  @container mat (max-width:510px) {
+    .canvas.manual .scene {
+      margin-bottom: 36px;
+    }
+    .canvas .wireHint {
+      bottom: 39px;
+      max-width: calc(100% - 16px);
+      left: 50%;
+    }
+  }
+}
+.canvas .canvasTools .breadLink {
+  background: var(--blue-soft);
+  color: var(--blue);
+  gap: 6px;
+}
+.canvas .canvasTools .breadLink:hover {
+  background: var(--surface);
+}
+@container mat (max-width:570px) {
+  .canvas .breadLink span {
+    display: none;
+  }
+}
+@container mat (max-width:444px) {
+  .canvas .canvasBottom .zoom .percent,
+  .canvas .canvasTools .wires span {
+    display: none;
+  }
+  .canvas .canvasTools {
+    gap: 4px;
+  }
+  .canvas .canvasTools .compact {
+    padding-inline: 7px;
+  }
+}
+@container mat (max-width:353px) {
+  .canvas .canvasBottom .wires b {
+    display: none;
+  }
+  .canvas .canvasBottom .zoom button:not(.percent) {
+    width: 25px;
+  }
+}

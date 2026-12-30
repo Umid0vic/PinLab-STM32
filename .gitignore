@@ -1,0 +1,31 @@
+.venv/
+__pycache__/
+*.pyc
+node_modules/
+dist/
+*.log
+.cache/
+.zig-cache/
+*.elf
+*.o
+engine/hal/build/
+
+# Local launchers and machine-specific settings
+/Start PinLab.command
+/Stop PinLab.command
+/Start PinLab.cmd
+/Stop PinLab.cmd
+.DS_Store
+Thumbs.db
+.env
+.env.*
+!.env.example
+.vscode/
+.idea/
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Intentional firmware example (includes public sample debug symbols)
+!sample/bluepill.elf

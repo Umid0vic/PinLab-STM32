@@ -1,0 +1,76 @@
+/* A powder-blue work mat, cobalt components, navy ink and orange controls. */
+:root {
+  color-scheme: light;
+  --surface: #fff;
+  --panel: #f1f7fc;
+  --canvas: #d7eaf7;
+  --paper: #f9fcff;
+  --dots: #abcde5;
+  --ink: #1d285d;
+  --body: #364d73;
+  --muted: #50658a;
+  --faint: #7189a7;
+  --line: #cfdeed;
+  --line-soft: #e2edf6;
+  --line-strong: #a7bfd9;
+  --hover: #e6f1fc;
+  --track: #d9e8f4;
+  --accent: #ff851b;
+  --accent-hover: #ff9a37;
+  --accent-ink: #1b2049;
+  --accent-line: #f57300;
+  --blue: #094a98;
+  --blue-soft: #d9efff;
+  --green: #086c57;
+  --green-soft: #d9f5ed;
+  --red: #ad302a;
+  --red-soft: #ffeae5;
+  --amber: #943d00;
+  --amber-soft: #ffefdc;
+  --focus: #1f67c9;
+  --shadow: 0 2px 0 #143b6c0a, 0 2px 6px #113e8206;
+  --lift: 0 12px 36px -8px #18347038, 0 2px 6px #142c660e;
+  --scrim: #101f4961;
+  --mono: Jetbrains, 'SFMono-Regular', Consolas, monospace;
+  --type: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  font: 475 14px/1.45 var(--type);
+  font-synthesis: none;
+  -webkit-font-smoothing: antialiased;
+  -webkit-text-size-adjust: 100%;
+  color: var(--ink);
+  background: var(--surface);
+  accent-color: var(--accent);
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --surface: #172447;
+  --panel: #121e3d;
+  --canvas: #0c1733;
+  --paper: #142548;
+  --dots: #294578;
+  --ink: #edf5ff;
+  --body: #c9dbf3;
+  --muted: #a7bfdd;
+  --faint: #829bc0;
+  --line: #30466d;
+  --line-soft: #283d61;
+  --line-strong: #46628c;
+  --hover: #233961;
+  --track: #324c76;
+  --accent: #ff912e;
+  --accent-line: #ff861b;
+  --accent-hover: #ffac5a;
+  --blue: #8fd3ff;
+  --blue-soft: #1f3f6b;
+  --green: #76e3c2;
+  --green-soft: #123e45;
+  --red: #ffa597;
+  --red-soft: #4c2938;
+  --amber: #ffb870;
+  --amber-soft: #4b3226;
+  --focus: #80c6ff;
+  --shadow: 0 2px 0 #030b2129;
+  --lift: 0 15px 48px -8px #0007, 0 3px 8px #0003;
+  --scrim: #03081eaa;
+}

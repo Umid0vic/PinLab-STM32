@@ -1,0 +1,59 @@
+{
+  "format": "PinLab/1",
+  "parts": [
+    {
+      "id": "W1",
+      "kind": "wire",
+      "pins": [
+        "GND",
+        "T-5"
+      ],
+      "color": "black"
+    },
+    {
+      "id": "W2",
+      "kind": "wire",
+      "pins": [
+        "PB0",
+        "A14"
+      ],
+      "color": "blue"
+    },
+    {
+      "id": "W3",
+      "kind": "wire",
+      "pins": [
+        "PA0",
+        "A18"
+      ],
+      "color": "green"
+    },
+    {
+      "id": "R1",
+      "kind": "resistor",
+      "pins": [
+        "C14",
+        "C18"
+      ],
+      "value": 10000
+    },
+    {
+      "id": "C1",
+      "kind": "capacitor",
+      "pins": [
+        "E18",
+        "E20"
+      ],
+      "value": 100
+    },
+    {
+      "id": "W4",
+      "kind": "wire",
+      "pins": [
+        "A20",
+        "T-20"
+      ],
+      "color": "black"
+    }
+  ]
+}

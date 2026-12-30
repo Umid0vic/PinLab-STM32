@@ -1,0 +1,167 @@
+{
+  "format": "PinLab/1",
+  "parts": [
+    {
+      "id": "W1",
+      "kind": "wire",
+      "pins": [
+        "GND",
+        "T-5"
+      ],
+      "color": "black"
+    },
+    {
+      "id": "W2",
+      "kind": "wire",
+      "pins": [
+        "3V3",
+        "T+7"
+      ],
+      "color": "red"
+    },
+    {
+      "id": "W3",
+      "kind": "wire",
+      "pins": [
+        "T-2",
+        "B-2"
+      ],
+      "color": "black"
+    },
+    {
+      "id": "W4",
+      "kind": "wire",
+      "pins": [
+        "PB1",
+        "A9"
+      ],
+      "color": "orange"
+    },
+    {
+      "id": "R1",
+      "kind": "resistor",
+      "pins": [
+        "C9",
+        "C5"
+      ],
+      "value": 330
+    },
+    {
+      "id": "W5",
+      "kind": "wire",
+      "pins": [
+        "E5",
+        "F5"
+      ],
+      "color": "orange"
+    },
+    {
+      "id": "D1",
+      "kind": "led",
+      "pins": [
+        "H5",
+        "H7"
+      ],
+      "color": "red"
+    },
+    {
+      "id": "W6",
+      "kind": "wire",
+      "pins": [
+        "J7",
+        "B-7"
+      ],
+      "color": "black"
+    },
+    {
+      "id": "W7",
+      "kind": "wire",
+      "pins": [
+        "PB0",
+        "A17"
+      ],
+      "color": "blue"
+    },
+    {
+      "id": "R2",
+      "kind": "resistor",
+      "pins": [
+        "C17",
+        "C13"
+      ],
+      "value": 330
+    },
+    {
+      "id": "W8",
+      "kind": "wire",
+      "pins": [
+        "E13",
+        "F13"
+      ],
+      "color": "blue"
+    },
+    {
+      "id": "D2",
+      "kind": "led",
+      "pins": [
+        "H13",
+        "H15"
+      ],
+      "color": "green"
+    },
+    {
+      "id": "W9",
+      "kind": "wire",
+      "pins": [
+        "J15",
+        "B-15"
+      ],
+      "color": "black"
+    },
+    {
+      "id": "W10",
+      "kind": "wire",
+      "pins": [
+        "PA1",
+        "A24"
+      ],
+      "color": "green"
+    },
+    {
+      "id": "W11",
+      "kind": "wire",
+      "pins": [
+        "T+22",
+        "A22"
+      ],
+      "color": "red"
+    },
+    {
+      "id": "SW1",
+      "kind": "button",
+      "pins": [
+        "E22",
+        "E24"
+      ],
+      "value": 0
+    },
+    {
+      "id": "R3",
+      "kind": "resistor",
+      "pins": [
+        "C24",
+        "C28"
+      ],
+      "value": 10000
+    },
+    {
+      "id": "W12",
+      "kind": "wire",
+      "pins": [
+        "A28",
+        "T-28"
+      ],
+      "color": "black"
+    }
+  ]
+}

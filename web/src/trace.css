@@ -1,0 +1,249 @@
+.memoryTrace {
+  container-type: inline-size;
+  margin: 24px 0;
+  --trace-pad: 15px;
+}
+.traceHeading,
+.traceResult,
+.traceControls,
+.traceCode,
+.traceCells {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.traceHeading strong {
+  font-size: 15px;
+  font-weight: 640;
+  letter-spacing: -0.22px;
+}
+.traceHeading {
+  flex-wrap: wrap;
+  gap: 5px 8px;
+}
+.traceStep {
+  margin-left: auto;
+  font: 500 12px var(--mono);
+  white-space: nowrap;
+  color: var(--muted);
+}
+.traceIntro {
+  color: var(--muted);
+  font-size: 13px;
+  margin: 5px 0 11px;
+}
+.traceCard {
+  border-radius: 11px;
+  border: 1px solid var(--line);
+  overflow: hidden;
+  background: var(--surface);
+}
+.traceCode {
+  color: var(--blue);
+  font: 520 13px/1.6 var(--mono);
+  padding: 12px var(--trace-pad);
+  background: var(--blue-soft);
+  border-bottom: 1px solid var(--line);
+  min-height: 65px;
+}
+.traceCode code {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.traceCode span {
+  color: var(--muted);
+  font-size: 11.5px;
+  white-space: nowrap;
+}
+.tracePicture {
+  padding: 16px var(--trace-pad) 11px;
+  display: grid;
+  gap: 8px;
+}
+.traceCell {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  flex: 1 1 0;
+  min-width: 0;
+  display: grid;
+  justify-items: center;
+  padding: 7px 3px;
+  gap: 3px;
+  font: 500 12px/1.45 var(--mono);
+  color: var(--muted);
+  transition:
+    background 0.15s,
+    border-color 0.15s;
+}
+.traceCell strong {
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 620;
+}
+.traceCell[data-active='true'] {
+  border-color: var(--accent-line);
+  background: var(--amber-soft);
+  color: var(--amber);
+  box-shadow: inset 0 -2px var(--accent-line);
+}
+.tracePointer {
+  color: var(--amber);
+}
+.tracePointer .traceCell:first-child strong {
+  font-size: 12px;
+  line-height: 21px;
+}
+.traceVector {
+  gap: 0;
+}
+.traceVector .traceCell {
+  border-radius: 0;
+}
+.traceVector .traceCell:first-child {
+  border-radius: 7px 0 0 7px;
+}
+.traceVector .traceCell:last-child {
+  border-radius: 0 7px 7px 0;
+}
+.traceVector .traceCell + .traceCell {
+  margin-left: -1px;
+}
+.traceVector .traceCell[data-active='true'] {
+  z-index: 1;
+}
+.traceBits {
+  display: grid;
+  grid-template-columns: 80px repeat(var(--bit-count), minmax(0, 1fr));
+  align-items: center;
+  gap: 3px;
+  font: 500 12px/1 var(--mono);
+}
+.traceBits span {
+  font-size: 11px;
+  color: var(--muted);
+  text-align: right;
+  padding-right: 4px;
+}
+.traceBits div {
+  padding: 8px 0;
+  border-radius: 5px;
+  text-align: center;
+  background: var(--canvas);
+  color: var(--muted);
+}
+.traceBits div[data-set='true'] {
+  color: var(--surface);
+  background: var(--blue);
+}
+.traceCaption {
+  font-size: 13.5px;
+  line-height: 1.55;
+  padding: 0 var(--trace-pad);
+  color: var(--body);
+  min-height: 3.1em;
+}
+.traceResult {
+  padding: 11px var(--trace-pad) 14px;
+  font-size: 12px;
+  font-weight: 530;
+  color: var(--muted);
+  flex-wrap: wrap;
+  row-gap: 4px;
+}
+.traceOutput {
+  color: var(--green);
+  font-size: 12.5px;
+  white-space: pre-wrap;
+}
+.traceOutput span {
+  color: var(--muted);
+}
+.traceControls {
+  padding: 10px var(--trace-pad);
+  border-top: 1px solid var(--line-soft);
+}
+.traceControls button {
+  height: 36px;
+  border-radius: 6px;
+  padding: 0 10px;
+  gap: 5px;
+  font-size: 12.5px;
+  font-weight: 560;
+  border: 1px solid var(--line);
+}
+.traceControls .traceRestart {
+  border: none;
+  margin: 0 auto 0 -7px;
+  color: var(--body);
+}
+.traceControls .traceNext {
+  background: var(--accent);
+  color: var(--accent-ink);
+  border-color: var(--accent-line);
+}
+.traceControls button:not(:disabled):hover {
+  background: var(--hover);
+}
+.traceControls .traceNext:not(:disabled):hover {
+  background: var(--accent-hover);
+}
+@container (max-width: 470px) {
+  .traceCard {
+    --trace-pad: 12px;
+  }
+  .traceCode {
+    font-size: 12px;
+  }
+  .traceCaption {
+    min-height: 4.65em;
+  }
+}
+@container (max-width: 345px) {
+  .traceCard {
+    --trace-pad: 10px;
+  }
+  .traceHeading strong {
+    font-size: 14px;
+  }
+  .traceStep {
+    font-size: 11px;
+  }
+  .traceCells:not(.traceVector) {
+    gap: 5px;
+  }
+  .traceCell {
+    font-size: 10.8px;
+  }
+  .traceCaption {
+    min-height: 6.2em;
+  }
+  .traceControls {
+    gap: 5px;
+  }
+  .traceControls button {
+    padding: 0 7px;
+  }
+  .traceCode {
+    min-height: 81px;
+  }
+}
+@container (max-width: 300px) {
+  .traceBits {
+    grid-template-columns: repeat(var(--bit-count), minmax(0, 1fr));
+  }
+  .traceBits span {
+    grid-column: 1 / -1;
+    text-align: left;
+    padding-bottom: 4px;
+  }
+  .traceControls button {
+    padding: 0 6px;
+    font-size: 12px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .traceCell {
+    transition: none;
+  }
+}

@@ -1,0 +1,60 @@
+{
+  "format": "PinLab/1",
+  "parts": [
+    {
+      "id": "W1",
+      "kind": "wire",
+      "pins": [
+        "GND",
+        "T-5"
+      ],
+      "color": "black"
+    },
+    {
+      "id": "W2",
+      "kind": "wire",
+      "pins": [
+        "3V3",
+        "T+7"
+      ],
+      "color": "red"
+    },
+    {
+      "id": "W3",
+      "kind": "wire",
+      "pins": [
+        "T+16",
+        "A16"
+      ],
+      "color": "red"
+    },
+    {
+      "id": "W4",
+      "kind": "wire",
+      "pins": [
+        "PA0",
+        "A18"
+      ],
+      "color": "green"
+    },
+    {
+      "id": "W5",
+      "kind": "wire",
+      "pins": [
+        "A20",
+        "T-20"
+      ],
+      "color": "black"
+    },
+    {
+      "id": "RV1",
+      "kind": "pot",
+      "pins": [
+        "D16",
+        "D18",
+        "D20"
+      ],
+      "value": 50
+    }
+  ]
+}

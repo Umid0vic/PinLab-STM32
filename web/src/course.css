@@ -1,0 +1,514 @@
+.coach {
+  grid-row: 1/-1;
+  background: var(--panel);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  container-type: inline-size;
+  --terminal-bg: var(--ink);
+  --terminal-text: var(--surface);
+}
+html[data-theme='dark'] .coach {
+  --terminal-bg: var(--canvas);
+  --terminal-text: var(--ink);
+}
+.coachHead,
+.coachTabs,
+.coachSection,
+.coachActions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.coachHead,
+.coachTabs {
+  flex-shrink: 0;
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+}
+.coachHead {
+  padding: 0 clamp(14px, 3.5cqi, 28px);
+  min-height: 48px;
+  justify-content: space-between;
+}
+.coachHead button {
+  font-size: 13px;
+  font-weight: 580;
+  font-variant-numeric: tabular-nums;
+}
+.coachHead button:first-child {
+  min-height: 36px;
+  margin-left: -6px;
+  padding: 0 6px;
+  border-radius: 6px;
+}
+.coachHead button:first-child:hover,
+.coachTabs button:hover {
+  background: var(--hover);
+  color: var(--ink);
+}
+.coachHead .compact {
+  height: 33px;
+  padding: 0 12px;
+}
+.coachTabs {
+  padding: 0 clamp(8px, 2cqi, 18px);
+  gap: 0;
+}
+.coachTabs button {
+  padding: 0 clamp(8px, 2cqi, 16px);
+  color: var(--muted);
+  height: 46px;
+  font-size: 13px;
+  font-weight: 580;
+}
+.coachTabs button span {
+  display: grid;
+  place-items: center;
+  background: var(--canvas);
+  width: 21px;
+  height: 21px;
+  border-radius: 50%;
+  font: 600 12px var(--mono);
+}
+.coachTabs button:last-child:nth-child(4) {
+  margin-left: auto;
+}
+.coachTabs button span:has(svg) {
+  background: var(--green-soft);
+  color: var(--green);
+}
+.coachTabs button[aria-pressed='true'] {
+  box-shadow: inset 0 -3px var(--accent);
+  color: var(--ink);
+}
+.coachTabs button[aria-pressed='true'] span {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+.coachScroll {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scroll-padding: 14px;
+}
+.coachWrap {
+  max-width: 760px;
+  margin: auto;
+  padding: clamp(20px, 4.5cqi, 36px) clamp(14px, 4.5cqi, 36px) 36px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.coach .eyebrow {
+  color: var(--muted);
+  margin-bottom: 8px;
+  line-height: 1.45;
+}
+.coach h2 {
+  font-size: clamp(22px, 3.7cqi, 28px);
+  letter-spacing: -0.035em;
+  text-wrap: balance;
+}
+.coach p,
+.coach ol,
+.coach small {
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--body);
+  margin: 12px 0 16px;
+  text-wrap: pretty;
+}
+.coach h2 + p {
+  color: var(--ink);
+  font-size: clamp(14px, 2.2cqi, 15px);
+}
+.coach small {
+  font-size: 12.5px;
+  display: block;
+}
+.coach ol {
+  padding-left: 20px;
+}
+.coach li {
+  padding-left: 4px;
+  margin: 8px 0;
+}
+.coach li::marker {
+  color: var(--ink);
+  font-weight: 620;
+}
+.coachSection {
+  font-size: 15px;
+  font-weight: 640;
+  letter-spacing: -0.22px;
+  margin: 26px 0 11px;
+}
+.explainLines {
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  overflow: hidden;
+  background: var(--surface);
+}
+.explainLines button {
+  display: grid;
+  grid-template-columns: 25px minmax(0, 1fr);
+  width: 100%;
+  text-align: left;
+  padding: 14px clamp(10px, 2.4cqi, 18px);
+  align-items: start;
+  gap: clamp(8px, 1.8cqi, 13px);
+  white-space: normal;
+  color: var(--body);
+  font-size: 13.5px;
+  line-height: 1.55;
+  font-weight: 475;
+}
+.explainLines button + button {
+  border-top: 1px solid var(--line);
+}
+.explainLines button:hover {
+  background: var(--hover);
+}
+.explainLines button[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--accent) 11%, var(--surface));
+  box-shadow: inset 3px 0 var(--accent);
+  color: var(--ink);
+}
+.explainLines button:focus-visible,
+.coachTabs button:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: -3px;
+}
+.explainLines .ln {
+  font: 500 12px/22px var(--mono);
+  text-align: center;
+  background: var(--canvas);
+  border-radius: 5px;
+  color: var(--muted);
+}
+.explainLines button[aria-pressed='true'] .ln {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+.explainLines code {
+  color: var(--blue);
+  font: 530 13px/1.6 var(--mono);
+  display: block;
+  margin-bottom: 4px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.coach .outputLabel {
+  font-size: 12.5px;
+  color: var(--muted);
+  font-weight: 580;
+  margin: 18px 0 7px;
+}
+.coachOutput,
+.coachHelp pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font: 450 13px/1.6 var(--mono);
+  border-radius: 9px;
+  background: var(--terminal-bg);
+  color: var(--terminal-text);
+  padding: 14px 16px;
+}
+.coachOutput {
+  color: color-mix(in srgb, var(--terminal-text) 60%, var(--green));
+}
+html[data-theme='dark'] .coachOutput {
+  color: var(--green);
+}
+.coachActions {
+  margin: 18px 0;
+  flex-wrap: wrap;
+}
+.coachActions button {
+  min-height: 38px;
+  height: auto;
+  padding: 8px 13px;
+  font-size: 13px;
+  line-height: 1.4;
+  white-space: normal;
+}
+.coachHelp {
+  border-top: 1px solid var(--line);
+  padding: 4px 0;
+}
+.coachHelp summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  list-style: none;
+  padding: 10px 0;
+  font-weight: 560;
+  font-size: 13.5px;
+  cursor: pointer;
+}
+.coachHelp summary::-webkit-details-marker {
+  display: none;
+}
+.coachHelp summary::after {
+  content: '';
+  width: 6px;
+  height: 6px;
+  flex-shrink: 0;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  margin: -3px 5px 0 auto;
+  transform: rotate(45deg);
+}
+.coachHelp[open] summary::after {
+  transform: rotate(225deg);
+  margin-top: 3px;
+}
+.coachHelp summary:hover,
+.coachHelp[open] summary {
+  color: var(--blue);
+}
+.coachHelp pre,
+.coachHelp p {
+  margin: 6px 0 12px;
+}
+.coachNote {
+  border-radius: 9px;
+  font-size: 13.5px;
+  line-height: 1.55;
+  padding: 14px 16px;
+  margin: 15px 0;
+  overflow-wrap: anywhere;
+}
+.coachNote p {
+  font-size: inherit;
+  color: inherit;
+  margin: 5px 0;
+}
+.coachNote code {
+  font-size: 13px;
+  white-space: pre-wrap;
+}
+.coachNote.pass {
+  color: var(--green);
+  background: var(--green-soft);
+}
+.coachNote.warn {
+  color: var(--amber);
+  background: var(--amber-soft);
+}
+.coach .choice {
+  justify-content: space-between;
+  text-align: left;
+  line-height: 1.45;
+}
+.coach .choice svg {
+  flex-shrink: 0;
+}
+.workbench:has(.returnCoach) {
+  grid-template-rows: auto minmax(0, 1fr) auto;
+}
+.returnCoach {
+  justify-content: flex-start;
+  padding: 12px 20px;
+  font-size: 13px;
+  background: var(--amber-soft);
+  color: var(--amber);
+  border-bottom: 1px solid var(--line);
+}
+.returnCoach:hover {
+  color: var(--ink);
+}
+.debugTag {
+  color: var(--green);
+  background: var(--green-soft);
+  border-radius: 4px;
+  padding: 3px 6px;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+  margin-left: 10px;
+}
+.recall,
+.deckCard {
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  background: var(--surface);
+  padding: clamp(14px, 3cqi, 20px);
+  margin: 22px 0 0;
+  overflow-wrap: anywhere;
+}
+.recall strong {
+  font-weight: 600;
+  font-size: 15px;
+}
+.recall summary {
+  padding: 12px 0;
+  color: var(--blue);
+  font-size: 13.5px;
+}
+.recall p {
+  margin: 0 0 14px;
+}
+.reading {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--blue);
+  font-size: 13px;
+  font-weight: 530;
+  line-height: 1.5;
+}
+.reading svg {
+  flex-shrink: 0;
+}
+.reading:hover,
+.recall summary:hover,
+.deck .backDeck:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.recall .reading,
+.deckCard .reading {
+  border-top: 1px solid var(--line);
+  padding-top: 13px;
+  width: 100%;
+}
+.learnSearch {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+.learnSearch input {
+  width: 0;
+  min-width: 0;
+  flex: 1;
+  color: var(--ink);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font-size: 13px;
+  height: 38px;
+  padding: 0 11px;
+}
+.learnSearch input::placeholder {
+  color: var(--muted);
+}
+.learnSearch input:focus {
+  border-color: var(--blue);
+  box-shadow: 0 0 0 2px var(--blue-soft);
+}
+.learnSearch .compact {
+  font-size: 13px;
+  padding: 0 11px;
+  height: 38px;
+}
+.deck {
+  container-type: inline-size;
+}
+.deck .backDeck {
+  margin-bottom: 18px;
+  color: var(--blue);
+  min-height: 32px;
+}
+.deck .eyebrow {
+  margin: 8px 0;
+}
+.deckCard {
+  background: var(--panel);
+  padding: clamp(14px, 5cqi, 21px);
+}
+.deckCard small {
+  color: var(--muted);
+  font-size: 12.5px;
+  font-weight: 560;
+}
+.deck h3 {
+  margin: 13px 0;
+  font-size: 18px;
+  line-height: 1.42;
+  text-wrap: pretty;
+}
+.deck .coachActions {
+  margin-bottom: 0;
+}
+.deckCard .reading {
+  margin-top: 18px;
+}
+@container (max-width: 500px) {
+  .coachTabs {
+    padding: 0 5px;
+  }
+  .coachTabs button {
+    padding: 0 5px;
+    gap: 5px;
+    font-size: 12.5px;
+    flex: auto;
+  }
+  .coachTabs button span {
+    width: 18px;
+    height: 18px;
+    font-size: 11px;
+  }
+  .coachTabs button svg {
+    width: 12px;
+  }
+}
+@container (max-width: 380px) {
+  .coachTabs button span {
+    display: none;
+  }
+  .coachTabs button {
+    padding: 0 4px;
+    flex: 1;
+  }
+  .coachHead button,
+  .coachHead .compact {
+    gap: 5px;
+    font-size: 12.5px;
+  }
+  .coachHead .compact {
+    padding: 0 8px;
+  }
+  .coachActions button {
+    flex-grow: 1;
+  }
+}
+@container (max-width: 338px) {
+  .coachActions button {
+    width: 100%;
+  }
+}
+@container (max-width: 460px) {
+  .debugTag {
+    display: none;
+  }
+}
+@media (max-width: 395px) {
+  .learnSearch {
+    flex-wrap: wrap;
+    gap: 7px;
+  }
+  .learnSearch input {
+    flex-basis: 100%;
+  }
+  .learnSearch .compact {
+    width: 100%;
+  }
+}
+@media (max-height: 550px) {
+  .coachHead {
+    min-height: 41px;
+  }
+  .coachTabs button {
+    height: 39px;
+  }
+  .coachWrap {
+    padding-block: 15px 24px;
+  }
+  .coachSection {
+    margin-top: 18px;
+  }
+}

@@ -1,0 +1,104 @@
+{
+  "format": "PinLab/1",
+  "parts": [
+    {
+      "id": "W1",
+      "kind": "wire",
+      "pins": [
+        "GND",
+        "T-5"
+      ],
+      "color": "black"
+    },
+    {
+      "id": "W2",
+      "kind": "wire",
+      "pins": [
+        "3V3",
+        "T+7"
+      ],
+      "color": "red"
+    },
+    {
+      "id": "W3",
+      "kind": "wire",
+      "pins": [
+        "PB0",
+        "A12"
+      ],
+      "color": "blue"
+    },
+    {
+      "id": "R1",
+      "kind": "resistor",
+      "pins": [
+        "C12",
+        "C8"
+      ],
+      "value": 330
+    },
+    {
+      "id": "D1",
+      "kind": "led",
+      "pins": [
+        "E8",
+        "E6"
+      ],
+      "color": "yellow"
+    },
+    {
+      "id": "W4",
+      "kind": "wire",
+      "pins": [
+        "A6",
+        "T-6"
+      ],
+      "color": "black"
+    },
+    {
+      "id": "W5",
+      "kind": "wire",
+      "pins": [
+        "T+18",
+        "A18"
+      ],
+      "color": "red"
+    },
+    {
+      "id": "W6",
+      "kind": "wire",
+      "pins": [
+        "PA0",
+        "A20"
+      ],
+      "color": "green"
+    },
+    {
+      "id": "LDR1",
+      "kind": "ldr",
+      "pins": [
+        "E18",
+        "E20"
+      ],
+      "value": 20
+    },
+    {
+      "id": "R2",
+      "kind": "resistor",
+      "pins": [
+        "C20",
+        "C24"
+      ],
+      "value": 10000
+    },
+    {
+      "id": "W7",
+      "kind": "wire",
+      "pins": [
+        "A24",
+        "T-24"
+      ],
+      "color": "black"
+    }
+  ]
+}
