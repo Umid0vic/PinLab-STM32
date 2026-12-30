@@ -32,3 +32,6 @@ Thumbs.db
 
 # Generated browser experiment build
 web/dist-browser/
+
+# Local private preview deployment settings
+/.pinlab-preview.wrangler.json

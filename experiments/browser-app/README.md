@@ -63,6 +63,16 @@ The test exercises the actual workbench and checks for network API requests or u
 
 The complete static build occupies approximately 45 MB. The largest individual file is the compressed LLVM compiler at approximately 22.2 MB. Each file fits the [Cloudflare Workers static asset limit](https://developers.cloudflare.com/workers/platform/limits/). Static assets need no Python server or Cloudflare Container. [Cloudflare static asset billing](https://developers.cloudflare.com/workers/static-assets/billing-and-limitations/).
 
-The experiment uses Unicorn.js under GPL-2.0. A public deployment distributes the emulator to browsers and requires review of GPL obligations and the project's existing noncommercial license. The local browser build has no public deployment configuration. Generated dependency binaries stay out of Git. The compiler and runtime packages retain their upstream license terms.
+The experiment uses Unicorn.js under GPL-2.0. A public deployment distributes the emulator to browsers and requires review of GPL obligations and the project's existing noncommercial license. Keep the experimental build private for personal evaluation. Generated dependency binaries stay out of Git. The compiler and runtime packages retain their upstream license terms.
+
+### Private Worker preview
+
+The optional [private preview Worker](private-preview-worker.mjs) checks HTTP Basic authentication before it serves each asset. The Worker does not compile or simulate firmware. It can use the existing Cloudflare Workers plan without a Zero Trust subscription.
+
+Configure the static asset directory as `web/dist-browser`, bind it as `ASSETS`, and set `run_worker_first` to `true`. Disable the `workers.dev` and preview URLs. Set `PINLAB_PREVIEW_DIGEST` as a Worker secret. Its value is the lowercase SHA-256 digest of the complete `Authorization` header (`Basic ` followed by the base64 encoding of `username:password`). Use a long random password. Store credentials in a private local file.
+
+Deploy the Worker without routes first. Add the custom domain only after the secret exists. Check that unauthenticated requests to the page and the compiler and emulator assets return HTTP 401. Check that authenticated requests work. Authentication invokes the Worker for static asset requests and uses the account's existing request quota. The private preview makes no simulation API calls.
+
+The deployed browser experiment passed a live HAL sensor test and the Blood benchmark. The live test made 34 observed static requests and no simulator API requests.
 
 The current Unicorn.js wrapper uses the M-class CPU default and has no explicit Cortex-M3 model selection. Some invalid guest memory accesses can cause a WebAssembly trap. The app creates a new worker after such a failure. Chromium passed the full workbench, C course, and Cube browser test scripts. Test more browsers, mobile devices, and fault cases before a production release.
