@@ -1,9 +1,11 @@
 import { readFile } from 'node:fs/promises'
 import { loadPyodide } from 'pyodide'
 import { installUnicornBridge } from './unicorn-bridge.mjs'
+import { installBloodBridge } from './blood-bridge.mjs'
 
 const loadStart = performance.now()
 const py = await loadPyodide()
+await installBloodBridge(py, await readFile(new URL('../../engine/blood/peripherals.wasm', import.meta.url)))
 const runtime = await installUnicornBridge(py, await readFile(new URL('./unicorn_shim.py', import.meta.url), 'utf8'))
 console.log(`Runtime initialization: ${Math.round(performance.now() - loadStart)} ms`)
 py.runPython(`
@@ -37,7 +39,7 @@ print('Thumb CPU execution passed')
 
 // Only the CPU, existing peripheral models, and boot of prebuilt binary are
 // in this experiment. No host compiler or disassembly is required.
-for (const name of ['__init__.py', 'clocks.py', 'dma.py', 'peripherals.py', 'serial_bus.py']) {
+for (const name of ['__init__.py', 'clocks.py', 'blood_runtime.py', 'dma.py', 'peripherals.py', 'serial_bus.py']) {
   const data = await readFile(new URL(`../../engine/${name}`, import.meta.url))
   if (!py.FS.analyzePath('/engine').exists) py.FS.mkdir('/engine')
   py.FS.writeFile(`/engine/${name}`, data)

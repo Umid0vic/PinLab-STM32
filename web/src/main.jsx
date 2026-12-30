@@ -48,7 +48,7 @@ import './course.css'
 import './cube.css'
 import './appearance.css'
 import './editor.css'
-const Breadboard = React.lazy(() => import('./Breadboard'))
+const Breadboard = React.lazy(() => import('./Breadboard.jsx'))
 const Coach = React.lazy(() => import('./Coach'))
 const CubeTools = React.lazy(() => import('./CubeTools'))
 const FirmwareInfo = React.lazy(() => import('./CubeTools').then((m) => ({ default: m.FirmwareInfo })))

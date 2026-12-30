@@ -37,10 +37,12 @@ for (const [source, filename, module] of [
   const local = filename.replace('-bridge', '')
   await writeFile(path.join(target, filename), (await readFile(source, 'utf8')).replace(`'${module}'`, `'./${local}'`))
 }
+await copyFile(path.join(runtime, 'blood-bridge.mjs'), path.join(target, 'blood-bridge.mjs'))
+await copyFile(path.join(root, 'engine/blood/BLOOD-LICENSE.txt'), path.join(target, 'BLOOD-LICENSE.txt'))
 await copyFile(path.join(here, 'worker.mjs'), path.join(target, 'worker.mjs'))
 const bloodTarget = path.join(dist, 'blood')
 await mkdir(bloodTarget, { recursive: true })
-for (const name of ['index.html', 'browser.mjs', 'benchmark.mjs', 'gpio.wasm', 'BLOOD-LICENSE.txt']) {
+for (const name of ['index.html', 'browser.mjs', 'benchmark.mjs']) {
   await copyFile(path.join(here, '../blood', name), path.join(bloodTarget, name))
 }
 console.log(`Prepared static browser runtime in ${dist}`)

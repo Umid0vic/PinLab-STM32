@@ -1,3 +1,5 @@
+import { simulate } from './bloodCircuit.js'
+
 // Voltages are relative to the drivers' common reference. Each two-terminal
 // branch follows I = g * (Va - Vb - offset), positive from pin A to pin B.
 // A diode carries that current only above its knee. These are representative
@@ -35,119 +37,6 @@ class Groups {
     this.parent[Math.max(a, b)] = Math.min(a, b)
     return a !== b
   }
-}
-
-// Factor the symmetric conductance matrix once per set of conducting
-// diodes. Capacitor substeps then update only the right-hand side.
-function factor(n, edges) {
-  const matrix = new Float64Array(n * n)
-  const groups = new Groups(n + 1)
-  for (const { a, b, g, on } of edges) {
-    if (!on || a === b) continue
-    groups.join(a, b)
-    matrix[a * n + a] += g
-    if (b === n) continue // A driver references ground, the last (known) node.
-    matrix[b * n + b] += g
-    matrix[Math.max(a, b) * n + Math.min(a, b)] -= g
-  }
-  // Choose one arbitrary zero per isolated island. No leakage resistor
-  // is needed on a driven net, even for very weak pulls or long RC times.
-  for (let i = 0; i < n; i++) {
-    if (groups.join(i, n)) matrix[i * n + i] += 1
-  }
-
-  // In-place LDLᵀ. The descending row order keeps the rest of each
-  // column available until its multipliers have all been calculated.
-  for (let k = 0; k < n; k++) {
-    const pivot = matrix[k * n + k]
-    if (!(pivot > 0)) return null
-    for (let i = n - 1; i > k; i--) {
-      const row = i * n
-      if (!matrix[row + k]) continue
-      const scale = matrix[row + k] / pivot
-      for (let j = k + 1; j <= i; j++) matrix[row + j] -= scale * matrix[j * n + k]
-      matrix[row + k] = scale
-    }
-  }
-  return (v) => {
-    v.fill(0)
-    for (const { a, b, g, on, offset } of edges) {
-      if (!on || !offset || a === b) continue
-      v[a] += g * offset
-      if (b !== n) v[b] -= g * offset
-    }
-    for (let i = 0; i < n; i++) {
-      for (let j = 0; j < i; j++) v[i] -= matrix[i * n + j] * v[j]
-    }
-    for (let i = n - 1; i >= 0; i--) {
-      v[i] /= matrix[i * n + i]
-      for (let j = i + 1; j < n; j++) v[i] -= matrix[j * n + i] * v[j]
-    }
-    return v.every(Number.isFinite)
-  }
-}
-
-// A full Newton step may turn several junctions on and off together.
-// Minimize the convex circuit energy along the step if it overshoots.
-function damping(edges, start, end) {
-  let intercept = 0
-  let slope = 0
-  const junctions = []
-  for (const e of edges) {
-    const before = voltage(e, start)
-    const change = voltage(e, end) - before
-    if (e.diode) junctions.push([before - e.offset, change, e.g * change])
-    else {
-      intercept += (before - e.offset) * change * e.g
-      slope += change * change * e.g
-    }
-  }
-  function derivative(t) {
-    let d = intercept + t * slope
-    for (const [gap, delta, scale] of junctions) d += scale * Math.max(0, gap + t * delta)
-    return d
-  }
-  if (derivative(1) <= 0) return 1
-  let lo = 0
-  let hi = 1
-  for (let i = 0; i < 28; i++) {
-    const mid = (lo + hi) / 2
-    if (derivative(mid) > 0) hi = mid
-    else lo = mid
-  }
-  return hi
-}
-
-function simulate(n, edges, caps, steps) {
-  const v = new Float64Array(n + 1)
-  const target = new Float64Array(n + 1)
-  const junctions = edges.filter((e) => e.diode)
-  let linear
-  // Bound work even for contradictory or nearly singular arrangements.
-  let remaining = steps + 64
-  for (let step = 0; step < steps; step++) {
-    if (step) for (const cap of caps) cap.offset = voltage(cap, v)
-    for (;;) {
-      if (--remaining < 0) return null
-      linear ??= factor(n, edges)
-      if (!linear || !linear(target)) return null
-      const inconsistent = junctions.some((e) => {
-        const gap = voltage(e, target) - e.offset
-        // A floating lead can sit exactly at the knee. Ignore round-off
-        // from the high conductance of a paused capacitor on that lead.
-        return e.on ? gap < -1e-7 : gap > 1e-7
-      })
-      if (!inconsistent) {
-        v.set(target)
-        break
-      }
-      const t = damping(edges, v, target)
-      for (let i = 0; i < n; i++) v[i] += t * (target[i] - v[i])
-      for (const e of junctions) e.on = voltage(e, v) > e.offset
-      linear = null
-    }
-  }
-  return v
 }
 
 // KCL recovers currents through the ideal connections after collapsing

@@ -1,0 +1,266 @@
+namespace pinlab_peripherals
+
+fn pair(low: u32, high: u32) -> u64 {
+    low.to_u64() | (high.to_u64() << 32u64)
+}
+
+fn pin_mode(crl: u32, crh: u32, pin: u32) -> u32 {
+    let config = if pin < 8u32 { crl } else { crh }
+    (config >> (4u32 * (pin & 7u32))) & 15u32
+}
+
+fn alternate_output(mode: u32) -> bool {
+    mode >= 9u32 && mode <= 11u32
+}
+
+// Port indices are A=0, B=1, C=2. The host supplies the state of the
+// external devices and timer. GPIO register resolution stays in this module.
+@export("gpio_port_levels")
+pub fn gpio_port_levels(port: u32, crl: u32, crh: u32, odr: u32, wired: u32,
+    levels: u32, digital: u32, echo_active: u32, uart_ctrl: u32,
+    i2c_active: u32, pwm_active: u32, pwm_level: u32) -> u32 {
+    let input = if port == 1u32 && echo_active != 0u32 { levels | 128u32 } else { levels }
+    let bits = gpio_levels(crl, crh, odr, wired, input, digital)
+    if port == 0u32 && uart_ctrl & 0x2008u32 == 0x2008u32 && alternate_output(pin_mode(crl, crh, 9u32)) {
+        bits = bits | 512u32
+    }
+    if port == 1u32 {
+        if i2c_active != 0u32 { bits = bits | 0xC0u32 }
+        if pwm_active != 0u32 { bits = (bits & ~1u32) | (pwm_level & 1u32) }
+    }
+    bits
+}
+
+// Return the register in the low word and the resulting ODR in the high word.
+@export("gpio_write")
+pub fn gpio_write(odr: u32, register: u32, offset: u32, value: u32, mask: u32) -> u64 {
+    if offset == 16u32 { return pair(register, gpio_bsrr(odr, value)) }
+    if offset == 20u32 { return pair(register, gpio_brr(odr, value)) }
+    if offset == 12u32 {
+        let next = ((register & ~mask) | value) & 65535u32
+        return pair(next, next)
+    }
+    if offset == 0u32 || offset == 4u32 {
+        return pair((register & ~mask) | value, odr & 65535u32)
+    }
+    pair(register, odr)
+}
+
+// Three bits per pin: input=0, low=1, high=2, pulldown=3, pullup=4, analog=5.
+@export("gpio_drivers")
+pub fn gpio_drivers(crl: u32, crh: u32, odr: u32, levels: u32) -> u64 {
+    let packed = 0u64
+    for pin in 0u32..16u32 {
+        let mode = pin_mode(crl, crh, pin)
+        let mask = 1u32 << pin
+        let code = if mode & 3u32 != 0u32 {
+            if levels & mask == 0u32 { 1u64 }
+            else if mode & 4u32 != 0u32 { 0u64 }
+            else { 2u64 }
+        } else if mode == 8u32 {
+            if odr & mask != 0u32 { 4u64 } else { 3u64 }
+        } else if mode == 0u32 { 5u64 } else { 0u64 }
+        packed = packed | (code << (3u64 * pin.to_u64()))
+    }
+    packed
+}
+
+@export("timer_pwm_active")
+pub fn timer_pwm_active(crl: u32, apb1: u32, control: u32, ccer: u32, ccmr2: u32) -> u32 {
+    if alternate_output(crl & 15u32) && apb1 & 2u32 != 0u32 && control & 1u32 != 0u32 &&
+        ccer & 256u32 != 0u32 && (ccmr2 >> 4u32) & 7u32 == 6u32 { 1u32 } else { 0u32 }
+}
+
+@export("timer_counter")
+pub fn timer_counter(ticks: u32, control: u32, elapsed_us: u64, clock_hz: u32, prescaler: u32, reload: u32) -> u32 {
+    let period = reload.to_u64() + 1u64
+    let count = ticks.to_u64() % period
+    if control & 1u32 != 0u32 {
+        let denominator = 1000000u64 * (prescaler.to_u64() + 1u64)
+        let hz = clock_hz.to_u64()
+        // Split before multiplication to preserve the counter after long runs.
+        let whole = ((elapsed_us / denominator) % period) * (hz % period)
+        let remainder = (elapsed_us % denominator) * hz / denominator
+        count = (count + whole % period + remainder % period) % period
+    }
+    count.to_u32()
+}
+
+fn oscillator(index: u32) -> u32 {
+    if index == 0u32 { 1u32 } else if index == 1u32 { 0x10000u32 } else { 0x1000000u32 }
+}
+
+fn ahb_div(code: u32) -> u32 {
+    if code < 8u32 { return 1u32 }
+    let shift = code - 7u32 + (if code >= 12u32 { 1u32 } else { 0u32 })
+    1u32 << shift
+}
+
+fn apb_div(code: u32) -> u32 {
+    if code < 4u32 { 1u32 } else { 1u32 << (code - 3u32) }
+}
+
+@export("clock_aux")
+pub fn clock_aux(kind: u32, value: u32) -> u32 {
+    // FLASH ACR prefetch status follows enable. LSI/LSE are ready immediately.
+    if kind == 0u32 { (value & 31u32) | ((value & 16u32) << 1u32) }
+    else { (value & ~2u32) | ((value & 1u32) << 1u32) }
+}
+
+// Update CR and CFGR atomically. SWS reports the selected available source.
+@export("clock_state")
+pub fn clock_state(cr: u32, cfgr: u32, kind: u32, value: u32) -> u64 {
+    let current = (cfgr >> 2u32) & 3u32
+    let next_cr = cr
+    let next_cfgr = cfgr
+    if kind == 0u32 {
+        let requested_cr = value | oscillator(current)
+        if requested_cr & 0x1000000u32 != 0u32 {
+            requested_cr = requested_cr | (if cfgr & 0x10000u32 != 0u32 { 0x10000u32 } else { 1u32 })
+        }
+        let on_bits = 0x1010001u32
+        next_cr = (requested_cr & ~(on_bits << 1u32)) | ((requested_cr & on_bits) << 1u32)
+    } else {
+        next_cfgr = (value & ~12u32) | (current << 2u32)
+    }
+    let requested = next_cfgr & 3u32
+    if requested < 3u32 && next_cr & oscillator(requested) != 0u32 {
+        next_cfgr = (next_cfgr & ~12u32) | (requested << 2u32)
+    }
+    pair(next_cr, next_cfgr)
+}
+
+fn hclk(cfgr: u32) -> u32 {
+    let current = (cfgr >> 2u32) & 3u32
+    let pll_input = if cfgr & 0x10000u32 != 0u32 && cfgr & 0x20000u32 == 0u32 { 8000000u32 }
+        else { 4000000u32 }
+    let factor = 2u32 + ((cfgr >> 18u32) & 15u32)
+    let pll = pll_input * (if factor > 16u32 { 16u32 } else { factor })
+    let sysclk = if current < 2u32 { 8000000u32 } else { pll }
+    sysclk / ahb_div((cfgr >> 4u32) & 15u32)
+}
+
+@export("clock_core_bus")
+pub fn clock_core_bus(cfgr: u32) -> u64 {
+    let core = hclk(cfgr)
+    pair(core, core / apb_div((cfgr >> 8u32) & 7u32))
+}
+
+@export("clock_second_bus")
+pub fn clock_second_bus(cfgr: u32) -> u64 {
+    let core = hclk(cfgr)
+    let div1 = apb_div((cfgr >> 8u32) & 7u32)
+    let timer = (core / div1) * (if div1 > 1u32 { 2u32 } else { 1u32 })
+    pair(core / apb_div((cfgr >> 11u32) & 7u32), timer)
+}
+
+fn systick_clock(control: u32, core_hz: u32) -> u32 {
+    if control & 4u32 != 0u32 { return core_hz }
+    let divided = core_hz / 8u32
+    if divided == 0u32 { 1u32 } else { divided }
+}
+
+@export("systick_interval")
+pub fn systick_interval(control: u32, reload: u32, core_hz: u32) -> u64 {
+    let hz = systick_clock(control, core_hz).to_u64()
+    ((reload.to_u64() + 1u64) * 1000000u64 + hz - 1u64) / hz
+}
+
+@export("systick_next")
+pub fn systick_next(now_us: u64, next_us: u64, period: u64) -> u64 {
+    next_us + ((now_us - next_us) / period + 1u64) * period
+}
+
+@export("systick_current")
+pub fn systick_current(delta_us: u64, control: u32, reload: u32, core_hz: u32) -> u32 {
+    if delta_us == 0u64 { return 0xFFFFFFFFu32 }
+    let hz = systick_clock(control, core_hz).to_u64()
+    // If the clock changed, the old deadline can exceed one reload interval.
+    // Saturation before multiplying also bounds the size of the product.
+    if delta_us > ((reload.to_u64() + 1u64) * 1000000u64 / hz + 1u64) { return reload }
+    let ticks = (delta_us * hz - 1u64) / 1000000u64
+    if ticks > reload.to_u64() { reload } else { ticks.to_u32() }
+}
+
+// Return low five bits as the channel, followed by the next conversion rank.
+@export("adc_sequence")
+pub fn adc_sequence(cr1: u32, sqr1: u32, sqr2: u32, sqr3: u32, rank: u32) -> u32 {
+    let length = if cr1 & 256u32 != 0u32 { ((sqr1 >> 20u32) & 15u32) + 1u32 } else { 1u32 }
+    let word = rank / 6u32
+    let sequence = if word == 0u32 { sqr3 } else if word == 1u32 { sqr2 } else { sqr1 }
+    let channel = (sequence >> (5u32 * (rank % 6u32))) & 31u32
+    channel | (((rank + 1u32) % length) << 5u32)
+}
+
+// The high word reports whether a software conversion must begin.
+@export("adc_start_control")
+pub fn adc_start_control(value: u32, old: u32) -> u64 {
+    let start = if value & 1u32 != 0u32 && (value & 0x400000u32 != 0u32 || value == old) { 1u32 } else { 0u32 }
+    pair(value & ~(0x400000u32 | 12u32), start)
+}
+
+@export("uart_status")
+pub fn uart_status(sr: u32, cr1: u32, has_rx: u32) -> u32 {
+    let rxne = if has_rx != 0u32 && cr1 & 0x2004u32 == 0x2004u32 { 32u32 } else { 0u32 }
+    (sr & 0xC0u32) | rxne
+}
+
+@export("nvic_sources")
+pub fn nvic_sources(dma: u32, uart_cr1: u32, uart_sr: u32, adc_cr1: u32, adc_sr: u32,
+    i2c_cr2: u32, i2c_sr1: u32, spi_cr2: u32, spi_sr: u32) -> u64 {
+    let requests = dma.to_u64()
+    if uart_cr1 & 0x2000u32 != 0u32 && uart_cr1 & uart_sr & 0xE0u32 != 0u32 { requests = requests | (1u64 << 37u64) }
+    if adc_cr1 & 0x20u32 != 0u32 && adc_sr & 2u32 != 0u32 { requests = requests | (1u64 << 18u64) }
+    if i2c_cr2 & 0x200u32 != 0u32 && (i2c_sr1 & 7u32 != 0u32 || (i2c_cr2 & 0x400u32 != 0u32 && i2c_sr1 & 0xC0u32 != 0u32)) {
+        requests = requests | (1u64 << 31u64)
+    }
+    if i2c_cr2 & 0x100u32 != 0u32 && i2c_sr1 & 0xF00u32 != 0u32 { requests = requests | (1u64 << 32u64) }
+    if (spi_cr2 & 0x80u32 != 0u32 && spi_sr & 2u32 != 0u32) || (spi_cr2 & 0x40u32 != 0u32 && spi_sr & 1u32 != 0u32) {
+        requests = requests | (1u64 << 35u64)
+    }
+    requests
+}
+
+@export("nvic_exception")
+pub fn nvic_exception(enabled_low: u32, enabled_high: u32, sources: u64, pending_low: u32, pending_high: u32) -> u32 {
+    let pending = pair(enabled_low, enabled_high) & (sources | pair(pending_low, pending_high))
+    if pending == 0u64 { return 0u32 }
+    for number in 0u32..64u32 {
+        if pending & (1u64 << number.to_u64()) != 0u64 { return number + 16u32 }
+    }
+    0u32
+}
+
+test "GPIO applies alternate bus effects after register resolution" {
+    let result = gpio_port_levels(1u32, 0x44444444u32, 0x44444444u32, 0u32, 0u32, 0u32, 1u32, 1u32, 0u32, 1u32, 1u32, 1u32)
+    assert result == 0xC1u32
+    let drivers = gpio_drivers(0x44444423u32, 0x44444444u32, 0u32, 1u32)
+    assert drivers & 63u64 == 10u64
+}
+
+test "clock divider and locked current oscillator" {
+    let selected = clock_state(0x83u32, 0u32, 1u32, 2u32 | (7u32 << 18u32) | (4u32 << 8u32) | 0x10000u32)
+    assert selected == pair(0x83u32, 2u32 | (7u32 << 18u32) | (4u32 << 8u32) | 0x10000u32)
+    let switched = clock_state(0x83u32, 2u32 | (7u32 << 18u32) | (4u32 << 8u32) | 0x10000u32, 0u32, 0x1000000u32)
+    let cfg = (switched >> 32u64).to_u32()
+    assert clock_core_bus(cfg) == pair(72000000u32, 36000000u32)
+    assert clock_second_bus(cfg) == pair(72000000u32, 72000000u32)
+}
+
+test "timer and SysTick timing" {
+    assert timer_pwm_active(11u32, 2u32, 1u32, 256u32, 96u32) == 1u32
+    assert timer_counter(0u32, 1u32, 500u64, 8000000u32, 7u32, 999u32) == 500u32
+    assert timer_counter(0u32, 1u32, 4294967796u64, 8000000u32, 7u32, 999u32) == 796u32
+    assert systick_interval(4u32, 7999u32, 8000000u32) == 1000u64
+    assert systick_next(3200u64, 1000u64, 1000u64) == 4000u64
+    assert systick_current(500u64, 4u32, 7999u32, 8000000u32) == 3999u32
+}
+
+test "ADC sequence and peripheral interrupt selection" {
+    assert adc_sequence(256u32, 2u32 << 20u32, 0u32, 9u32 | (7u32 << 5u32), 1u32) == 71u32
+    assert adc_start_control(0x400005u32, 0u32) == pair(1u32, 1u32)
+    assert uart_status(0xC0u32, 0x2004u32, 1u32) == 0xE0u32
+    let sources = nvic_sources(0u32, 0x2000u32 | 0x20u32, 0x20u32, 0u32, 0u32, 0x100u32, 0x400u32, 0u32, 0u32)
+    assert sources == ((1u64 << 37u64) | (1u64 << 32u64))
+    assert nvic_exception(0u32, 33u32, sources, 0u32, 0u32) == 48u32
+}

@@ -12,7 +12,7 @@ import {
   ports,
   socket,
   sockets,
-} from './breadboard'
+} from './breadboard.js'
 
 export function formatVoltage(value) {
   if (!Number.isFinite(value)) return 'Floating'

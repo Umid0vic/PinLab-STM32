@@ -9,7 +9,7 @@ button.addEventListener('click', async () => {
   results.hidden = true
   status.textContent = 'Load WebAssembly and compare outputs…'
   try {
-    const response = await fetch('./gpio.wasm')
+    const response = await fetch('../blood-model.wasm')
     if (!response.ok) throw new Error(`WebAssembly request failed (${response.status})`)
     const report = benchmark(await response.arrayBuffer(), browserCases())
     const rows = report.measurements.map(({ name, duration, ratio }) => {

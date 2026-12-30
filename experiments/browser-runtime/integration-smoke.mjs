@@ -4,12 +4,14 @@ import { fileURLToPath } from 'node:url'
 import { gunzipSync } from 'node:zlib'
 import { loadPyodide } from 'pyodide'
 import { installUnicornBridge } from './unicorn-bridge.mjs'
+import { installBloodBridge } from './blood-bridge.mjs'
 import { installCapstone } from '../browser-app/capstone-bridge.mjs'
 import { createCompiler } from '../browser-compiler/compiler.mjs'
 import { collectSupport } from '../browser-compiler/support.mjs'
 
 if (!process.argv[2]) throw Error('Provide the engine.zip path from prepare-python.py')
 const py = await loadPyodide()
+await installBloodBridge(py, await readFile(new URL('../../engine/blood/peripherals.wasm', import.meta.url)))
 const runtime = await installUnicornBridge(py, await readFile(new URL('unicorn_shim.py', import.meta.url), 'utf8'))
 await installCapstone(py, fileURLToPath(new URL('../browser-app/node_modules/@alexaltea/capstone-js/dist/capstone.wasm', import.meta.url)))
 py.unpackArchive(new Uint8Array(await readFile(process.argv[2])),  'zip')

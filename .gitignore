@@ -35,3 +35,6 @@ web/dist-browser/
 
 # Local private preview deployment settings
 /.pinlab-preview.wrangler.json
+
+# Blood compiler cache
+.blood/

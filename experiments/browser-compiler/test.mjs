@@ -58,9 +58,18 @@ for (const track of tracks) {
 console.log(`Additional C course, solutions and breadboard examples: ${additional}`)
 const multi = await compiler.compile('#include "example.h"\nint main(void) { return calculate(2); }', {
   'Core/Inc/example.h': 'int calculate(int x);',
-  'Core/Src/example.c': '#include "example.h"\nint calculate(int x) { return x * 3; }',
+  'Core/Src/example.c': '#include "../Inc/example.h"\nint calculate(int x) { return x * 3; }',
 })
 assertArmElf(multi.elf)
 console.log('Multi-file HAL project: OK')
+for (const files of [
+  {'a.h': '#include "b.h"', 'b.h': '#include "a.h"'},
+  {'a.h': '#include "b.h"\n'.repeat(256), 'b.h': 'unsigned int x;'},
+  {'a.h': '#include "b.h"\n'.repeat(20), 'b.h': ' '.repeat(120000)},
+]) {
+  await assert.rejects(compiler.compile('#include "a.h"\nint main(void) {return 0;}', files),
+    /recursive|repeated|expanded headers/)
+}
+console.log('Project header limits: OK')
 await assert.rejects(compiler.compile('int main(void) { invalid syntax; }'), /error/i)
 console.log('Invalid C returned a compiler error.')

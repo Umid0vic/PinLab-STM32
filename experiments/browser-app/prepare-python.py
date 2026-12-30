@@ -14,7 +14,7 @@ with tempfile.TemporaryDirectory() as temp:
     wheel = next(Path(temp).glob('*.whl'))
     with ZipFile(out / 'engine.zip', 'w', compression=ZIP_DEFLATED) as archive:
         for path in sorted((root / 'engine').rglob('*')):
-            if path.is_file() and not any(part in ('__pycache__', 'build') for part in path.parts) and not path.name.startswith('test_'):
+            if path.is_file() and not path.is_relative_to(root / 'engine' / 'blood') and not any(part in ('__pycache__', 'build') for part in path.parts) and not path.name.startswith('test_'):
                 archive.write(path, path.relative_to(root))
         archive.write(Path(__file__).with_name('api.py'), 'browser_api.py')
         with ZipFile(wheel) as source:

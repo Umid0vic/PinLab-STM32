@@ -1,0 +1,224 @@
+namespace pinlab_peripherals
+
+// DMA1 register transitions. The host owns the register bank and performs
+// actual CPU-memory and peripheral I/O after Blood computes a transfer plan.
+@export("dma_clear_flags")
+pub fn dma_clear_flags(isr: u32, value: u32) -> u32 {
+    let next = isr
+    for n in 0u32..7u32 {
+        let shift = n * 4u32
+        let flags = (value >> shift) & 15u32
+        if flags != 0u32 {
+            let clear = if (flags & 1u32) != 0u32 { 15u32 } else { flags }
+            next = next & ~(clear << shift)
+            if (next & (14u32 << shift)) == 0u32 {
+                next = next & ~(1u32 << shift)
+            }
+        }
+    }
+    next
+}
+
+// Packed CCR (bits 0-15), initial count (16-31), active (32).
+@export("dma_channel_write")
+pub fn dma_channel_write(old_control: u32, value: u32, remaining: u32, initial: u32, active: u32) -> u64 {
+    let next_count = initial
+    let next_active = active
+    if (value & 1u32) != 0u32 && (old_control & 1u32) == 0u32 {
+        next_count = remaining
+        if remaining != 0u32 {
+            next_active = 1u32
+        }
+    } else if (value & 1u32) == 0u32 {
+        next_active = 0u32
+    }
+    (value & 0x7fffu32).to_u64() | ((next_count & 65535u32).to_u64() << 16u64) | ((next_active & 1u32).to_u64() << 32u64)
+}
+
+// The high bit indicates a write. CNDTR and the transfer addresses cannot
+// change while the channel is enabled.
+@export("dma_register_write")
+pub fn dma_register_write(control: u32, offset: u32, value: u32) -> u64 {
+    if (control & 1u32) != 0u32 {
+        return 0u64
+    }
+    let data = if offset == 4u32 { value & 65535u32 } else { value }
+    data.to_u64() | (1u64 << 32u64)
+}
+
+@export("dma_pending")
+pub fn dma_pending(isr: u32, ahbenr: u32, ch1: u32, ch2: u32, ch3: u32, ch4: u32, ch5: u32, ch6: u32, ch7: u32) -> u32 {
+    if isr == 0u32 || (ahbenr & 1u32) == 0u32 {
+        return 0u32
+    }
+    let controls = [ch1, ch2, ch3, ch4, ch5, ch6, ch7]
+    let mask = 0u32
+    for n in 0u32..7u32 {
+        if ((isr >> (4u32 * n)) & controls[n.to_u64()] & 14u32) != 0u32 {
+            mask = mask | (1u32 << (11u32 + n))
+        }
+    }
+    mask
+}
+
+// Each peripheral supplies its control register, DMA request register and
+// status register. The channel number chooses the STM32F103 request mapping.
+@export("dma_ready")
+pub fn dma_ready(channel: u32, dma_control: u32, enabled: u32, primary: u32, request: u32, status: u32) -> u32 {
+    if (dma_control & 0x4000u32) != 0u32 {
+        return 1u32
+    }
+    if enabled == 0u32 {
+        return 0u32
+    }
+    let ready = if channel == 0u32 {
+        (primary & 256u32) != 0u32 && (status & 2u32) != 0u32
+    } else if channel == 1u32 || channel == 2u32 {
+        let flag = if channel == 1u32 { 1u32 } else { 2u32 }
+        // Drain the SPI RX channel before the paired TX channel clocks data.
+        let drain_rx = channel == 2u32 && (request & 1u32) != 0u32 && (status & 1u32) != 0u32
+        !drain_rx && (primary & 0x40u32) != 0u32 && (request & flag) != 0u32 && (status & flag) != 0u32
+    } else if channel == 3u32 || channel == 4u32 {
+        let request_bit = if channel == 3u32 { 128u32 } else { 64u32 }
+        let status_bit = if channel == 3u32 { 128u32 } else { 32u32 }
+        (request & request_bit) != 0u32 && (status & status_bit) != 0u32
+    } else {
+        let status_bit = if channel == 5u32 { 128u32 } else { 64u32 }
+        (request & 0x800u32) != 0u32 && (status & status_bit) != 0u32
+    }
+    if ready { 1u32 } else { 0u32 }
+}
+
+fn dma_address(base: u32, initial: u32, remaining: u32, size: u32, increment: bool) -> u32 {
+    if !increment {
+        return base
+    }
+    // Do not wrap an out-of-range transfer back into valid memory. Saturate
+    // to the invalid address 0xffffffff so the host can report the usual fault.
+    let address = base.to_i64() + (initial.to_i64() - remaining.to_i64()) * size.to_i64()
+    if address < 0i64 || address > 0xffffffffi64 {
+        return 0xffffffffu32
+    }
+    address.to_u32()
+}
+
+// Pack the two effective addresses, CPAR low and CMAR high.
+@export("dma_transfer_addresses")
+pub fn dma_transfer_addresses(control: u32, peripheral: u32, memory: u32, initial: u32, remaining: u32) -> u64 {
+    let psize = 1u32 << ((control >> 8u32) & 3u32)
+    let msize = 1u32 << ((control >> 10u32) & 3u32)
+    let paddr = dma_address(peripheral, initial, remaining, psize, (control & 64u32) != 0u32)
+    let maddr = dma_address(memory, initial, remaining, msize, (control & 128u32) != 0u32)
+    paddr.to_u64() | (maddr.to_u64() << 32u64)
+}
+
+// Plan: two nibble-sized widths and a transfer operation. Operations 0 and 1
+// represent errors. 2-3 are memory copies, 4-5 peripheral TX/RX.
+@export("dma_transfer_plan")
+pub fn dma_transfer_plan(control: u32, paddr: u32, expected_addr: u32, expected_tx: u32) -> u32 {
+    let psize = 1u32 << ((control >> 8u32) & 3u32)
+    let msize = 1u32 << ((control >> 10u32) & 3u32)
+    let tx = (control & 16u32) != 0u32
+    let operation = if psize > 4u32 || msize > 4u32 {
+        0u32
+    } else if (control & 0x4000u32) != 0u32 {
+        if tx { 2u32 } else { 3u32 }
+    } else if paddr != expected_addr || tx != (expected_tx != 0u32) {
+        1u32
+    } else {
+        if tx { 4u32 } else { 5u32 }
+    }
+    psize | (msize << 4u32) | (operation << 8u32)
+}
+
+@export("dma_memory_range")
+pub fn dma_memory_range(address: u32, size: u32, write: u32) -> u32 {
+    let end = address.to_u64() + size.to_u64()
+    let sram = address >= 0x20000000u32 && end <= 0x20005000u64
+    let flash = end <= 65536u64 || (address >= 0x08000000u32 && end <= 0x08010000u64)
+    if sram || (write == 0u32 && flash) { 1u32 } else { 0u32 }
+}
+
+@export("dma_width_mask")
+pub fn dma_width_mask(size: u32) -> u32 {
+    if size >= 4u32 { 0xffffffffu32 } else { (1u32 << (size * 8u32)) - 1u32 }
+}
+
+// Packed ISR and updated CCR on a transfer error.
+@export("dma_transfer_failure")
+pub fn dma_transfer_failure(control: u32, isr: u32, channel: u32) -> u64 {
+    let flags = isr | (9u32 << (channel * 4u32))
+    flags.to_u64() | ((control & ~1u32).to_u64() << 32u64)
+}
+
+// Pack ISR (0-31), remaining count (32-47), action (48+). Action 0 continues,
+// 1 yields at half transfer, 2 completes and deactivates, 3 completes/reloads.
+@export("dma_transfer_finish")
+pub fn dma_transfer_finish(control: u32, isr: u32, channel: u32, initial: u32, remaining: u32) -> u64 {
+    let left = if remaining > 0u32 { remaining - 1u32 } else { 0u32 }
+    let flags = isr
+    let action = 0u32
+    if left == 0u32 {
+        flags = flags | (3u32 << (channel * 4u32))
+        if (control & 32u32) != 0u32 && (control & 0x4000u32) == 0u32 {
+            left = initial
+            action = 3u32
+        } else {
+            action = 2u32
+        }
+    } else if left == initial / 2u32 {
+        flags = flags | (5u32 << (channel * 4u32))
+        if (control & 4u32) != 0u32 {
+            action = 1u32
+        }
+    }
+    flags.to_u64() | ((left & 65535u32).to_u64() << 32u64) | (action.to_u64() << 48u64)
+}
+
+test "dma clear flags and interrupt gating" {
+    assert dma_clear_flags(0x000000f7u32, 0x00000002u32) == 0x000000f5u32
+    assert dma_clear_flags(0x0000000bu32, 0x0000000au32) == 0u32
+    assert dma_clear_flags(0x000000f7u32, 0x00000010u32) == 7u32
+    assert dma_pending(0x00000030u32, 1u32, 0u32, 2u32, 0u32, 0u32, 0u32, 0u32, 0u32) == (1u32 << 12u32)
+    assert dma_pending(0x00000030u32, 0u32, 0u32, 2u32, 0u32, 0u32, 0u32, 0u32, 0u32) == 0u32
+}
+
+test "dma channel state and register lock" {
+    let started = dma_channel_write(0u32, 0xffffu32, 23u32, 0u32, 0u32)
+    assert started == 0x100177fffu64
+    assert dma_channel_write(1u32, 0u32, 22u32, 23u32, 1u32) == 0x00170000u64
+    assert dma_register_write(1u32, 4u32, 123u32) == 0u64
+    assert dma_register_write(0u32, 4u32, 0xbeef1234u32) == 0x100001234u64
+    assert dma_register_write(0u32, 8u32, 0xbeef1234u32) == 0x1beef1234u64
+}
+
+test "dma peripheral request selection" {
+    assert dma_ready(0u32, 0u32, 1u32, 256u32, 0u32, 2u32) == 1u32
+    assert dma_ready(2u32, 0u32, 1u32, 0x40u32, 3u32, 3u32) == 0u32
+    assert dma_ready(2u32, 0u32, 1u32, 0x40u32, 3u32, 2u32) == 1u32
+    assert dma_ready(4u32, 0u32, 1u32, 0u32, 64u32, 32u32) == 1u32
+    assert dma_ready(6u32, 0u32, 1u32, 0u32, 0x800u32, 64u32) == 1u32
+    assert dma_ready(6u32, 0x4000u32, 0u32, 0u32, 0u32, 0u32) == 1u32
+}
+
+test "dma transfer addresses and width validation" {
+    assert dma_transfer_addresses(0x9c0u32, 0x08000000u32, 0x20000000u32, 5u32, 3u32) == 0x2000000808000004u64
+    assert dma_transfer_addresses(0x80u32, 0u32, 0xffffffffu32, 3u32, 1u32) == 0xffffffff00000000u64
+    assert dma_transfer_plan(0x310u32, 0x40013804u32, 0x40013804u32, 1u32) >> 8u32 == 0u32
+    assert dma_transfer_plan(0x10u32, 0x40013804u32, 0x40013804u32, 0u32) >> 8u32 == 1u32
+    assert dma_transfer_plan(0x10u32, 0x40013804u32, 0x40013804u32, 1u32) >> 8u32 == 4u32
+    assert dma_memory_range(65535u32, 1u32, 0u32) == 1u32
+    assert dma_memory_range(65535u32, 2u32, 0u32) == 0u32
+    assert dma_memory_range(0x08000000u32, 1u32, 1u32) == 0u32
+    assert dma_memory_range(0x20004ffcu32, 4u32, 1u32) == 1u32
+    assert dma_memory_range(0xffffffffu32, 4u32, 0u32) == 0u32
+    assert dma_width_mask(4u32) == 0xffffffffu32
+}
+
+test "dma transfer completion, half transfer and failure" {
+    assert dma_transfer_finish(4u32, 0u32, 2u32, 4u32, 3u32) == 0x1000200000500u64
+    assert dma_transfer_finish(0u32, 0u32, 2u32, 4u32, 3u32) == 0x0000200000500u64
+    assert dma_transfer_finish(32u32, 0u32, 2u32, 4u32, 1u32) == 0x3000400000300u64
+    assert dma_transfer_finish(0x4020u32, 0u32, 2u32, 4u32, 1u32) == 0x2000000000300u64
+    assert dma_transfer_failure(33u32, 0u32, 2u32) == 0x2000000900u64
+}

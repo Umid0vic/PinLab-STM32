@@ -1,5 +1,0 @@
-.blood/
-*.wasm
-!gpio.wasm
-*.dylib
-*.so

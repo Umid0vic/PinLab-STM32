@@ -20,4 +20,4 @@ Thumbs.db
 
 web/dist-browser
 experiments/**/node_modules
-experiments/**/.blood
+**/.blood

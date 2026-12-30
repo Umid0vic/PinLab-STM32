@@ -27,7 +27,7 @@ import {
   ledColors,
   palette,
   readCircuit,
-} from './breadboard'
+} from './breadboard.js'
 import { download } from './hardware'
 import { formatVoltage, formatCurrent, Sample } from './BreadScene'
 

@@ -1,0 +1,234 @@
+namespace pinlab_peripherals
+
+// Each branch occupies seven f64 entries: A, B, conductance, offset,
+// diode flag, conducting flag, and capacitor flag. Ground is node n.
+const stride: u64 = 7
+
+priv fn root(mut groups: [u32], index: u32) -> u32 {
+    let i = index
+    while i != groups[i] {
+        let parent = groups[groups[i]]
+        groups[i] = parent
+        i = parent
+    }
+    i
+}
+
+priv fn join(mut groups: [u32], a: u32, b: u32) -> bool {
+    let left = root(mut groups, a)
+    let right = root(mut groups, b)
+    if left > right {
+        groups[left] = right
+    } else {
+        groups[right] = left
+    }
+    left != right
+}
+
+priv fn voltage(edges: [f64], at: u64, values: [f64]) -> f64 {
+    values[edges[at].to_u64()] - values[edges[at + 1].to_u64()]
+}
+
+// LDL decomposition of the lower triangle. An arbitrary reference is added
+// to each isolated island; driven nets need no leakage conductance.
+priv fn factor(n: u64, edges: [f64], mut matrix: [f64], mut groups: [u32]) -> bool {
+    for value in mut matrix {
+        value = 0.0
+    }
+    for i in 0..groups.len() {
+        groups[i] = i.to_u32()
+    }
+    for edge in 0..edges.len() / stride {
+        let at = edge * stride
+        let a = edges[at].to_u64()
+        let b = edges[at + 1].to_u64()
+        let g = edges[at + 2]
+        if edges[at + 5] != 0.0 && a != b {
+            let _linked = join(mut groups, a.to_u32(), b.to_u32())
+            matrix[a * n + a] += g
+            if b != n {
+                matrix[b * n + b] += g
+                let row = if a > b { a * n + b } else { b * n + a }
+                matrix[row] -= g
+            }
+        }
+    }
+    for i in 0..n {
+        if join(mut groups, i.to_u32(), n.to_u32()) {
+            matrix[i * n + i] += 1.0
+        }
+    }
+    for k in 0..n {
+        let pivot = matrix[k * n + k]
+        if !(pivot > 0.0) { return false }
+        let i = n
+        while i > k + 1 {
+            i -= 1
+            let row = i * n
+            if matrix[row + k] != 0.0 {
+                let scale = matrix[row + k] / pivot
+                for j in k + 1..i + 1 {
+                    matrix[row + j] -= scale * matrix[j * n + k]
+                }
+                matrix[row + k] = scale
+            }
+        }
+    }
+    true
+}
+
+priv fn linear_solution(n: u64, edges: [f64], matrix: [f64], mut v: [f64]) -> bool {
+    for value in mut v {
+        value = 0.0
+    }
+    for edge in 0..edges.len() / stride {
+        let at = edge * stride
+        let a = edges[at].to_u64()
+        let b = edges[at + 1].to_u64()
+        let offset = edges[at + 3]
+        if edges[at + 5] != 0.0 && offset != 0.0 && a != b {
+            let rhs = edges[at + 2] * offset
+            v[a] += rhs
+            if b != n { v[b] -= rhs }
+        }
+    }
+    for i in 0..n {
+        for j in 0..i {
+            v[i] -= matrix[i * n + j] * v[j]
+        }
+    }
+    let i = n
+    while i > 0 {
+        i -= 1
+        v[i] /= matrix[i * n + i]
+        for j in i + 1..n {
+            v[i] -= matrix[j * n + i] * v[j]
+        }
+    }
+    for value in v {
+        if !std.f64.is_finite(value) { return false }
+    }
+    true
+}
+
+priv fn derivative(edges: [f64], start: [f64], end: [f64], intercept: f64, slope: f64, t: f64) -> f64 {
+    let result = intercept + t * slope
+    for edge in 0..edges.len() / stride {
+        let at = edge * stride
+        if edges[at + 4] != 0.0 {
+            let before = voltage(edges, at, start)
+            let change = voltage(edges, at, end) - before
+            let gap = before - edges[at + 3] + t * change
+            let conduction = if gap > 0.0 { gap } else { 0.0 }
+            result += edges[at + 2] * change * conduction
+        }
+    }
+    result
+}
+
+priv fn damping(edges: [f64], start: [f64], end: [f64]) -> f64 {
+    let intercept = 0.0f64
+    let slope = 0.0f64
+    for edge in 0..edges.len() / stride {
+        let at = edge * stride
+        if edges[at + 4] == 0.0 {
+            let before = voltage(edges, at, start)
+            let change = voltage(edges, at, end) - before
+            intercept += (before - edges[at + 3]) * change * edges[at + 2]
+            slope += change * change * edges[at + 2]
+        }
+    }
+    if derivative(edges, start, end, intercept, slope, 1.0) <= 0.0 { return 1.0 }
+    let lo = 0.0f64
+    let hi = 1.0f64
+    for i in 0u32..28u32 {
+        let mid = (lo + hi) / 2.0
+        if derivative(edges, start, end, intercept, slope, mid) > 0.0 {
+            hi = mid
+        } else {
+            lo = mid
+        }
+    }
+    hi
+}
+
+// Solve all capacitor substeps in one call. The caller supplies bounded scratch
+// storage and reads the final node voltages, edge offsets, and diode states.
+@export("circuit_simulate")
+pub fn circuit_simulate(nodes: u32, steps: u32, mut edges: [f64], mut matrix: [f64], mut groups: [u32], mut values: [f64], mut target: [f64]) -> u32 {
+    let n = nodes.to_u64()
+    if n > 384 || steps == 0 || steps > 32 || edges.len() % stride != 0 ||
+        matrix.len() != n * n || groups.len() != n + 1 || values.len() != n + 1 || target.len() != n + 1 {
+        return 0
+    }
+    for edge in 0..edges.len() / stride {
+        let at = edge * stride
+        let a = edges[at].to_u64()
+        let b = edges[at + 1].to_u64()
+        if a >= n || b > n { return 0 }
+    }
+    for value in mut values { value = 0.0 }
+    let factored = false
+    let remaining = steps + 64
+    for step in 0..steps {
+        if step != 0 {
+            for edge in 0..edges.len() / stride {
+                let at = edge * stride
+                if edges[at + 6] != 0.0 {
+                    edges[at + 3] = voltage(edges, at, values)
+                }
+            }
+        }
+        loop {
+            if remaining == 0 { return 0 }
+            remaining -= 1
+            if !factored {
+                if !factor(n, edges, mut matrix, mut groups) { return 0 }
+                factored = true
+            }
+            if !linear_solution(n, edges, matrix, mut target) { return 0 }
+            let inconsistent = for edge in 0..edges.len() / stride {
+                let at = edge * stride
+                if edges[at + 4] != 0.0 {
+                    let gap = voltage(edges, at, target) - edges[at + 3]
+                    if (edges[at + 5] != 0.0 && gap < -0.0000001) || (edges[at + 5] == 0.0 && gap > 0.0000001) {
+                        break true
+                    }
+                }
+            } else { false }
+            if !inconsistent {
+                for i in 0..values.len() { values[i] = target[i] }
+                break
+            }
+            let t = damping(edges, values, target)
+            for i in 0..n { values[i] += t * (target[i] - values[i]) }
+            for edge in 0..edges.len() / stride {
+                let at = edge * stride
+                if edges[at + 4] != 0.0 {
+                    edges[at + 5] = if voltage(edges, at, values) > edges[at + 3] { 1.0 } else { 0.0 }
+                }
+            }
+            factored = false
+        }
+    }
+    1
+}
+
+test "isolated circuit with no nodes" {
+    let edges: [f64; 0] = []
+    let matrix: [f64; 0] = []
+    let groups: [u32; 1] = [0]
+    let values: [f64; 1] = [0.0]
+    let target: [f64; 1] = [0.0]
+    assert circuit_simulate(0, 1, mut edges, mut matrix, mut groups, mut values, mut target) == 1
+}
+
+test "single voltage source" {
+    let edges: [f64; 7] = [0.0, 1.0, 10.0, 3.3, 0.0, 1.0, 0.0]
+    let matrix: [f64; 1] = [0.0]
+    let groups: [u32; 2] = [0, 0]
+    let values: [f64; 2] = [0.0, 0.0]
+    let target: [f64; 2] = [0.0, 0.0]
+    assert circuit_simulate(1, 1, mut edges, mut matrix, mut groups, mut values, mut target) == 1
+    assert values[0] > 3.299999 && values[0] < 3.300001
+}

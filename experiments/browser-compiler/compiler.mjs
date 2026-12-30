@@ -61,6 +61,66 @@ function validate(source, files, support) {
   return all
 }
 
+// Resolve project headers before they enter the compiler's virtual filesystem.
+// This also bounds the expansion of untrusted project headers.
+function prepareIncludes(input) {
+  const directive = /^([ \t]*#\s*include[ \t]*)[<"]([^>"\r\n]+)[>"]/gm
+  function resolve(path, header) {
+    if (header.startsWith('/') || !header.endsWith('.h')) return null
+    const local = path === 'main.c' ? 'Core/Src' : path.split('/').slice(0, -1).join('/')
+    for (const directory of [local, 'Core/Inc', 'Inc', '', 'Core/Src', 'Src']) {
+      const parts = []
+      for (const part of `${directory}/${header}`.split('/')) {
+        if (part === '..') {
+          if (parts.length && parts.at(-1) !== '..') parts.pop()
+          else parts.push(part)
+        } else if (part && part !== '.') parts.push(part)
+      }
+      const candidate = parts.join('/')
+      if (Object.hasOwn(input, candidate)) return candidate
+    }
+    return null
+  }
+
+  const dependencies = new Map()
+  const prepared = Object.fromEntries(Object.entries(input).map(([path, source]) => {
+    const headers = []
+    const rewritten = source.replace(directive, (match, prefix, header) => {
+      const resolved = resolve(path, header)
+      headers.push(resolved)
+      return resolved ? `${prefix}<${resolved}>` : match
+    })
+    dependencies.set(path, headers)
+    return [path, rewritten]
+  }))
+
+  for (const unit of Object.keys(input).filter(path => path.endsWith('.c'))) {
+    const active = new Set()
+    const once = new Set()
+    let count = 0
+    let size = 0
+    function visit(path) {
+      if (once.has(path)) return
+      if (active.has(path)) {
+        if (/^[ \t]*#\s*ifndef\s+([A-Za-z_]\w*)[ \t\r]*\n\s*#\s*define\s+\1\b/m.test(input[path])) return
+        throw Error(`${path}: recursive header inclusion. Add an include guard.`)
+      }
+      if (active.size >= 24) throw Error(`${path}: include nesting exceeds 24 levels.`)
+      active.add(path)
+      if (/^[ \t]*#\s*pragma\s+once\b/m.test(input[path])) once.add(path)
+      size += encoder.encode(input[path]).length
+      if (size > 2 * 1024 * 1024) throw Error(`${unit}: expanded headers exceed 2 MiB.`)
+      for (const header of dependencies.get(path)) {
+        if (++count > 256) throw Error(`${unit}: too many nested or repeated includes.`)
+        if (header) visit(header)
+      }
+      active.delete(path)
+    }
+    visit(unit)
+  }
+  return prepared
+}
+
 /** Compile user C with real ARM Clang/LLD in a WebAssembly virtual filesystem. */
 export function createCompiler({ support, assetLoader }) {
   if (assetLoader) setAssetLoader(assetLoader)
@@ -70,7 +130,7 @@ export function createCompiler({ support, assetLoader }) {
     .map((path) => path.split('/').at(-1)))
 
   async function compile(source, files = null) {
-    const input = validate(source, files, support)
+    const input = prepareIncludes(validate(source, files, support))
     const includes = Object.values(input).flatMap((text) => Array.from(text.matchAll(include), (m) => m[1]))
     const hal = files !== null || includes.some((name) => headerNames.has(name))
     if (hal && includes.includes('lab.h')) throw Error('Choose either STM32 HAL or lab.h.')

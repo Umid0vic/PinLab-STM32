@@ -26,14 +26,16 @@ flowchart TD
   UI[PinLab React workbench] -->|Local worker message| W[Dedicated web worker]
   W --> C[WebAssembly Clang and LLD]
   C --> E[ARM ELF]
-  E --> M[Pyodide: original Python Machine and peripherals]
+  E --> M[Pyodide: Python Machine and peripheral state]
   M <--> U[WebAssembly Unicorn CPU]
+  M <--> B[Blood WebAssembly peripheral models]
   M --> D[WebAssembly Capstone disassembler]
+  UI -->|Circuit matrices| B
   M -->|Local state and downloadable files| W
   W --> UI
 ```
 
-The browser compiler uses the original PinLab headers, startup code, linker scripts, HAL sources, and software arithmetic helpers. The browser runtime uses the original Python peripheral models. A web worker keeps compiler and CPU execution off the UI thread. Project files and firmware stay in the browser. The browser sends no simulation API requests to the static server.
+The browser compiler uses the PinLab headers, startup code, linker scripts, HAL sources, and software arithmetic helpers. Python manages CPU events, register state, and memory access. Blood calculates peripheral behavior and circuit voltages. A web worker keeps compiler and CPU execution off the UI thread. Project files and firmware stay in the browser. The browser sends no simulation API requests to the static server.
 
 ## Experiment results
 
@@ -43,11 +45,11 @@ The browser compiler uses the original PinLab headers, startup code, linker scri
 | Reference simulator | All 23 numbered WASM-compiled examples passed a 100 ms run |
 | WASM runtime | 10 selected firmware fixtures passed, including GPIO, SysTick, I²C, SPI, and UART/ADC/I²C/SPI DMA |
 | Actual Chromium app | Full workbench, C course, Cube imports and exports, BIN/HEX/ELF firmware, ARM steps, and mobile layouts |
-| Blood GPIO model | 8,192 randomized cases matched the original Python model |
+| Blood model | 20 unit tests and 124,032 differential cases across GPIO, ADC, clocks, interrupts, DMA, serial buses, and circuits |
 
 See the [compiler](../browser-compiler/README.md), [runtime](../browser-runtime/README.md), and [Blood experiment](../blood/README.md) for reproduction steps and measured times.
 
-The browser runtime needs more CPU time than the native emulator. A sample with 1.2 seconds of simulated time took approximately 450 ms in the WASM runtime and 89 ms in Docker on the development Mac. Blood's result measures a separate GPIO operation and does not measure total simulator speed. The Blood module is not part of the production peripheral model.
+The browser runtime needs more CPU time than the native emulator. The complete Blood module is approximately 29 KiB. Both builds use the same module. See the [production model](../../engine/blood/README.md) for its source files and test results.
 
 ## Verify in Chromium
 

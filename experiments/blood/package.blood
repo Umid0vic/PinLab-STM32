@@ -1,5 +1,0 @@
-Package {
-    name: "pinlab_gpio"
-    toolchain: "0.0.22"
-    ffi: Ffi { symbols: ["gpio_levels", "gpio_bsrr", "gpio_brr", "gpio_batch"] }
-}

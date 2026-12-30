@@ -1,6 +1,8 @@
 """Small memory-mapped peripheral models for the Blue Pill training board."""
 from collections import defaultdict, deque
 
+from .blood_runtime import u32, u64
+
 from .clocks import ClockTree, RCC, CFGR, BDCR, CSR, FLASH_ACR
 from .dma import ADC, USART, DMA, DMA1, CHANNELS, AHBENR
 from .serial_bus import I2C, I2C1, I_DR, SR1, SR2, SPI, SPI1, S_DR, S_SR
@@ -8,6 +10,7 @@ from .serial_bus import I2C, I2C1, I_DR, SR1, SR2, SPI, SPI1, S_DR, S_SR
 APB2, APB1 = RCC + 0x18, RCC + 0x1C
 GPIOA, GPIOB, GPIOC = 0x40010800, 0x40010C00, 0x40011000
 PORTS = (GPIOA, GPIOB, GPIOC)
+DRIVERS = ('input', 'low', 'high', 'pulldown', 'pullup', 'analog')
 PINS = {
     f'P{letter}{n}': (port, n)
     for port, letter in zip(PORTS, 'ABC')
@@ -51,6 +54,7 @@ class Peripherals:
         self.rx = deque(maxlen=4096)
         self.adc = [0] * 32
         self.input_cache = {}
+        self.uart_cache = None
         self.pulse_start = None
         self.echo_on = self.echo_off = 0
         self.systick_at = None
@@ -103,48 +107,36 @@ class Peripherals:
         return (self.reg[port + (4 if index >= 8 else 0)] >> (4 * (index & 7))) & 15
 
     def _pins(self, port, digital=False):
-        bits, wired = self.levels[port], self.wired[port]
-        if port == GPIOB and self.echo_on <= self.us < self.echo_off:
-            bits |= 1 << 7
-        odr = self.reg[port + 12]
-        for n in range(16):
-            mode = self._mode(port, n)
-            mask = 1 << n
-            if (mode & 3) or (mode == 8 and not (wired & mask)):
-                bits = (bits & ~mask) | (odr & mask)
-            if digital and mode == 0:
-                bits &= ~mask  # analog mode disconnects the digital input buffer
-        if (port == GPIOA and self.reg[USART + 12] & 0x2008 == 0x2008
-                and self._mode(GPIOA, 9) in (9, 10, 11)):
-            bits |= 1 << 9  # USART1 TX idles high
-        if port == GPIOB and self.i2c.temp is not None and self.reg[I2C1] & 1:
-            bits |= 0xC0  # SCL and SDA idle high through pull-ups
-        if port == GPIOB and self._pwm_active():
-            bits = (bits & ~1) | int(self._counter() < self.reg[TIM3 + 60])
-        return bits
+        r = self.reg
+        port_b = port == GPIOB
+        pwm = port_b and self._pwm_active()
+        return u32('gpio_port_levels', PORTS.index(port), r[port], r[port + 4], r[port + 12],
+                   self.wired[port], self.levels[port], digital,
+                   port_b and self.echo_on <= self.us < self.echo_off,
+                   r[USART + 12] if port == GPIOA else 0,
+                   port_b and self.i2c.temp is not None and r[I2C1] & 1,
+                   pwm, pwm and self._counter() < r[TIM3 + 60])
 
     def _pwm_active(self):
         r = self.reg
-        return (self._mode(GPIOB, 0) in (9, 10, 11) and r[APB1] & 2 and
-                r[TIM3] & 1 and r[TIM3 + 32] & 256 and (r[TIM3 + 28] >> 4) & 7 == 6)
+        # Skip the model call when the timer clock is disabled or stopped.
+        return bool(r[APB1] & 2 and r[TIM3] & 1 and
+                    u32('timer_pwm_active', r[GPIOB], r[APB1], r[TIM3],
+                        r[TIM3 + 32], r[TIM3 + 28]))
 
     def _counter(self):
-        ticks = self.reg[TIM3 + 36]
-        if self.reg[TIM3] & 1:
-            ticks += ((self.us - self.timer_start) * self.clocks.tim3 //
-                      (1_000_000 * (self.reg[TIM3 + 40] + 1)))
-        return ticks % (self.reg[TIM3 + 44] + 1)
+        r = self.reg
+        return u32('timer_counter', r[TIM3 + 36], r[TIM3], self.us - self.timer_start,
+                   self.clocks.tim3, r[TIM3 + 40], r[TIM3 + 44], wide=(2,))
 
     def _gpio_write(self, port, offset, value, mask):
         addr = port + offset
         old = self.reg[port + 12]
-        if offset == 16:  # BSRR, setting a bit has priority over resetting it
-            self.reg[port + 12] = (old & ~(value >> 16)) | (value & 65535)
-        elif offset == 20:
-            self.reg[port + 12] &= ~value
-        elif offset in (0, 4, 12):
-            self.reg[addr] = (self.reg[addr] & ~mask) | value
-            self.reg[port + 12] &= 65535
+        if offset in (0, 4, 12, 16, 20):
+            result = u64('gpio_write', old, self.reg.get(addr, 0), offset, value, mask)
+            if offset in (0, 4, 12):
+                self.reg[addr] = result & 0xFFFFFFFF
+            self.reg[port + 12] = result >> 32
         new = self.reg[port + 12]
         if port == GPIOA:
             self.spi.select(bool(self._mode(GPIOA, 4) & 3) and not new & 16)
@@ -156,12 +148,8 @@ class Peripherals:
                 self.echo_off = self.echo_on + self.distance * 58
                 self.pulse_start = None
 
-    def _systick_hz(self):
-        return self.clocks.hclk if self.reg[SYSTICK] & 4 else max(1, self.clocks.hclk // 8)
-
     def _systick_interval(self):
-        hz = self._systick_hz()
-        return ((self.reg[SYSTICK + 4] + 1) * 1_000_000 + hz - 1) // hz
+        return u64('systick_interval', self.reg[SYSTICK], self.reg[SYSTICK + 4], self.clocks.hclk)
 
     def _systick_write(self, addr, value):
         r = self.reg
@@ -179,53 +167,46 @@ class Peripherals:
             self.irq_pending = False
 
     def advance(self, us):
+        # GPIOB only changes with virtual time when PWM is active or the echo
+        # state changes. A disconnected sensor can be polled thousands of times
+        # during its timeout without recomputing an identical register value.
+        if GPIOB in self.input_cache and us != self.us:
+            before = self.echo_on <= self.us < self.echo_off
+            after = self.echo_on <= us < self.echo_off
+            if before != after or self._pwm_active():
+                self.input_cache.pop(GPIOB, None)
         self.us = us
         if self.systick_at is not None and us >= self.systick_at:
             # A change in the RCC clock applies to subsequent reloads.
             self.systick_period = self._systick_interval()
-            elapsed = (us - self.systick_at) // self.systick_period + 1
-            self.systick_at += elapsed * self.systick_period
+            self.systick_at += u64('systick_next', us - self.systick_at, 0,
+                                   self.systick_period, wide=(0, 1, 2))
             self.reg[SYSTICK] |= 65536
             if self.reg[SYSTICK] & 2:
                 self.irq_pending = True
 
     def _adc_sample(self):
         r = self.reg
-        # The regular sequence uses six ranks per word in SQR3, SQR2, SQR1.
-        length = ((r[ADC + 44] >> 20) & 15) + 1 if r[ADC + 4] & 256 else 1
-        word, slot = divmod(self.adc_rank, 6)
-        channel = r[ADC + 52 - 4 * word] >> (5 * slot) & 31
-        r[ADC + 76] = self.adc[channel] << (4 if r[ADC + 8] & 0x800 else 0)
+        sequence = u32('adc_sequence', r[ADC + 4], r[ADC + 44], r[ADC + 48],
+                       r[ADC + 52], self.adc_rank)
+        r[ADC + 76] = self.adc[sequence & 31] << (4 if r[ADC + 8] & 0x800 else 0)
         r[ADC] |= 0x12  # STRT + EOC
-        self.adc_rank = (self.adc_rank + 1) % length
+        self.adc_rank = sequence >> 5
 
     def _irq_sources(self):
         r = self.reg
-        requests = self.dma.pending()
-        if r[USART + 12] & 0x2000 and r[USART + 12] & self.read(USART) & 0xe0:
-            requests |= 1 << 37
-        if r[ADC + 4] & 0x20 and r[ADC] & 2:
-            requests |= 1 << 18
-        cr2 = r[I2C1 + 4]
-        if cr2 & 0x200 and (r[SR1] & 7 or (cr2 & 0x400 and r[SR1] & 0xc0)):
-            requests |= 1 << 31  # I2C1_EV
-        if cr2 & 0x100 and r[SR1] & 0xf00:
-            requests |= 1 << 32  # I2C1_ER
-        if ((r[SPI1 + 4] & 0x80 and r[S_SR] & 2) or
-                (r[SPI1 + 4] & 0x40 and r[S_SR] & 1)):
-            requests |= 1 << 35
-        return requests
+        return u64('nvic_sources', self.dma.pending(), r[USART + 12],
+                   self.read(USART) if r[USART + 12] & 0x2000 else 0,
+                   r[ADC + 4], r[ADC], r[I2C1 + 4], r[SR1], r[SPI1 + 4], r[S_SR])
 
     def next_exception(self):
-        # A simple non-nesting NVIC. Equal priorities use exception number.
         if self.irq_pending:
             return 15
         r = self.reg
-        enabled = r[ISER] | (r[ISER + 4] << 32)
-        if enabled:
-            pending = enabled & (self._irq_sources() | r[ISPR] | (r[ISPR + 4] << 32))
-            if pending:
-                return 16 + (pending & -pending).bit_length() - 1
+        # Avoid crossing the WASM bridge in CPU slices with all IRQs disabled.
+        if r[ISER] or r[ISER + 4]:
+            return u32('nvic_exception', r[ISER], r[ISER + 4], self._irq_sources(),
+                       r[ISPR], r[ISPR + 4], wide=(2,)) or None
         return None
 
     def enter_irq(self, number):
@@ -265,13 +246,14 @@ class Peripherals:
             bank = addr & 4
             return r[ISPR + bank] | (self._irq_sources() >> (bank * 8) & 0xffffffff)
         if base in PORTS and addr == base + 8:
-            if base == GPIOB:  # Echo and PWM can change between CPU slices.
-                return self._pins(base, True)
             if base not in self.input_cache:
                 self.input_cache[base] = self._pins(base, True)
             return self.input_cache[base]
         if addr == USART:
-            return (r[USART] & 0xc0) | (0x20 if self.rx and r[USART + 12] & 0x2004 == 0x2004 else 0)
+            key = (r[USART], r[USART + 12], bool(self.rx))
+            if self.uart_cache is None or self.uart_cache[0] != key:
+                self.uart_cache = key, u32('uart_status', *key)
+            return self.uart_cache[1]
         if addr == USART + 4:
             return self.rx.popleft() if self.rx and self.read(USART) & 32 else 0
         if addr == ADC + 76:
@@ -291,8 +273,8 @@ class Peripherals:
             r[SYSTICK] &= ~65536
             return ctrl
         if addr == SYSTICK + 8 and self.systick_at is not None:
-            ticks = ((self.systick_at - self.us) * self._systick_hz() - 1) // 1_000_000
-            return min(ticks, r[SYSTICK + 4])
+            return u32('systick_current', self.systick_at - self.us, r[SYSTICK],
+                       r[SYSTICK + 4], self.clocks.hclk, wide=(0,))
         return r[addr]
 
     def write(self, addr, value, mask):
@@ -311,6 +293,8 @@ class Peripherals:
             self._gpio_write(base, addr - base, value, mask)
             return
         value |= r[addr] & ~mask
+        if addr in (RCC, CFGR, APB1, I2C1) or base == TIM3:
+            self.input_cache.pop(GPIOB, None)
         if addr in (RCC, CFGR, CSR, BDCR, FLASH_ACR):
             if addr in (RCC, CFGR) and r[TIM3] & 1:
                 r[TIM3 + 36] = self._counter()
@@ -348,9 +332,9 @@ class Peripherals:
             r[addr] &= value
             return
         if addr == ADC + 8:
-            start = value & 1 and (value & (1 << 22) or value == r[addr])
-            r[addr] = value & ~((1 << 22) | 12)  # start and calibration bits self-clear
-            if start:
+            result = u64('adc_start_control', value, r[addr])
+            r[addr] = result & 0xFFFFFFFF
+            if result >> 32:
                 self.adc_rank = 0
                 self._adc_sample()
             return
@@ -363,23 +347,13 @@ class Peripherals:
                 self.timer_start = self.us
         r[addr] = value
 
-    def _driver(self, port, bit, level):
-        # Expose the source driving an external circuit separately from IDR.
-        # Reading back an input must never turn it into a voltage source.
-        mode = self._mode(port, bit)
-        if mode & 3:
-            if mode & 4 and level:
-                return 'input'  # released open-drain pin
-            return 'high' if level else 'low'
-        if mode == 8:
-            return 'pullup' if self.reg[port + 12] & (1 << bit) else 'pulldown'
-        return 'analog' if mode == 0 else 'input'
-
     def snapshot(self):
         r = self.reg
         levels = {port: self._pins(port) for port in PORTS}
         pins = {name: (levels[port] >> n) & 1 for name, (port, n) in PINS.items()}
-        drivers = {pin: self._driver(port, bit, pins[pin])
+        packed_drivers = {port: u64('gpio_drivers', r[port], r[port + 4],
+                                     r[port + 12], levels[port]) for port in PORTS}
+        drivers = {pin: DRIVERS[(packed_drivers[port] >> (3 * bit)) & 7]
                    for pin, (port, bit) in PINS.items()}
         duty = hz = None
         if self._pwm_active():

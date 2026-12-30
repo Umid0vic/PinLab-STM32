@@ -1,6 +1,7 @@
 import { loadPyodide } from './pyodide/pyodide.mjs'
 import { installUnicornBridge } from './unicorn-bridge.mjs'
 import { installCapstone } from './capstone-bridge.mjs'
+import { installBloodBridge } from './blood-bridge.mjs'
 
 let runtime
 let compiler
@@ -14,6 +15,7 @@ async function startRuntime() {
   const shim = new TextDecoder().decode(await getBytes('unicorn_shim.py'))
   const bridge = await installUnicornBridge(pyodide, shim)
   await installCapstone(pyodide, new URL('capstone.wasm', import.meta.url).href)
+  await installBloodBridge(pyodide, await getBytes('../blood-model.wasm'))
   pyodide.unpackArchive(await getBytes('engine.zip'), 'zip')
   pyodide.runPython('import browser_api')
   return { pyodide, api: pyodide.pyimport('browser_api'), bridge }

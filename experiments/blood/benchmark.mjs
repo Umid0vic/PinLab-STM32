@@ -20,7 +20,7 @@ function checkOutput(output, expected) {
   for (let i = 0; i < expected.length; i++) equal(output[i], expected[i], `Snapshot ${i}`)
 }
 
-// Browser cases use the JS implementation as a reference. The CLI uses the actual Python oracle instead.
+// The JS reference is independent of the production Blood module. The CLI can also check cases from the Python adapter.
 export function browserCases() {
   let seed = 78313
   function next() {

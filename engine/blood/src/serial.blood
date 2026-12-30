@@ -1,0 +1,208 @@
+namespace pinlab_peripherals
+
+// Register values occupy the first 48 bits of an I2C transition. The final
+// 16 bits hold the new bus state and effects for the host's byte queues.
+priv const I2C_ADDRESSED: u32 = 1u32
+priv const I2C_READING: u32 = 2u32
+priv const I2C_ADDR_SEEN: u32 = 4u32
+priv const I2C_END_WRITE: u32 = 8u32
+priv const I2C_CLEAR_TX: u32 = 16u32
+priv const I2C_CLEAR_RX: u32 = 32u32
+priv const I2C_CLEAR_START: u32 = 64u32
+priv const I2C_NACK: u32 = 128u32
+priv const I2C_PREPARE_READ: u32 = 256u32
+priv const I2C_PUSH_TX: u32 = 512u32
+priv const I2C_POP_RX: u32 = 1024u32
+priv const I2C_TRUNC_RX: u32 = 2048u32
+priv const I2C_LOG_READ: u32 = 4096u32
+
+priv fn i2c_pack(value: u32, sr1: u32, sr2: u32, control: u32) -> u64 {
+    (value.to_u64() & 65535u64) | ((sr1.to_u64() & 65535u64) << 16u64) |
+        ((sr2.to_u64() & 65535u64) << 32u64) | (control.to_u64() << 48u64)
+}
+
+@export("i2c_write")
+pub fn i2c_write(offset: u32, raw: u32, status1: u32, status2: u32, state: u32, connected: u32, tx_count: u32) -> u64 {
+    let value = raw & 65535u32
+    let sr1 = status1
+    let sr2 = status2
+    let flags = state & 7u32
+    if offset == 0u32 {
+        if (value & 0x8000u32) != 0u32 || (value & 1u32) == 0u32 {
+            flags = (flags & ~I2C_ADDRESSED) | I2C_CLEAR_TX | I2C_CLEAR_RX
+            sr1 = 0u32
+            sr2 = 0u32
+        } else if (value & 0x100u32) != 0u32 {
+            flags = (flags & ~I2C_ADDRESSED) | I2C_END_WRITE | I2C_CLEAR_RX
+            sr1 = 1u32
+            sr2 = 3u32
+        } else if (value & 0x200u32) != 0u32 {
+            flags = (flags & ~I2C_ADDRESSED) | I2C_END_WRITE
+            sr1 = sr1 & 0x444u32
+            sr2 = 0u32
+            value = value & ~0x200u32
+        }
+    } else if offset == 16u32 {
+        value = value & 255u32
+        if (sr1 & 1u32) != 0u32 {
+            flags = (flags & ~I2C_READING) | ((value & 1u32) << 1u32) | I2C_CLEAR_START
+            if connected == 0u32 || (value >> 1u32) != 0x48u32 {
+                sr1 = 0x400u32
+                flags = flags | I2C_NACK
+            } else {
+                flags = (flags | I2C_ADDRESSED) & ~I2C_ADDR_SEEN
+                sr1 = 2u32
+                if (flags & I2C_READING) != 0u32 {
+                    sr2 = 3u32
+                    flags = flags | I2C_PREPARE_READ
+                } else {
+                    sr2 = 7u32
+                }
+            }
+        } else if (flags & (I2C_ADDRESSED | I2C_READING)) == I2C_ADDRESSED {
+            if tx_count < 32u32 {
+                flags = flags | I2C_PUSH_TX
+            }
+            sr1 = 0x84u32
+        }
+    } else if offset == 20u32 {
+        value = value & sr1
+    }
+    i2c_pack(value, sr1, sr2, flags)
+}
+
+@export("i2c_read")
+pub fn i2c_read(offset: u32, raw: u32, cr1: u32, status1: u32, status2: u32, state: u32, rx_count: u32, rx_first: u32) -> u64 {
+    let value = raw
+    let sr1 = status1
+    let flags = state & 7u32
+    if offset == 20u32 && (sr1 & 2u32) != 0u32 {
+        flags = flags | I2C_ADDR_SEEN
+    } else if offset == 24u32 && (flags & I2C_ADDR_SEEN) != 0u32 {
+        flags = flags & ~I2C_ADDR_SEEN
+        if (flags & I2C_READING) != 0u32 {
+            if (cr1 & 0xC00u32) == 0u32 && rx_count == 2u32 {
+                flags = flags | I2C_TRUNC_RX
+                sr1 = 0x40u32
+            } else {
+                sr1 = if rx_count == 2u32 { 0x44u32 } else { 0x40u32 }
+            }
+            flags = flags | I2C_LOG_READ
+        } else {
+            sr1 = 0x80u32
+        }
+    } else if offset == 16u32 && rx_count != 0u32 {
+        value = rx_first
+        sr1 = if rx_count > 1u32 { 0x40u32 } else { 0u32 }
+        flags = flags | I2C_POP_RX
+    }
+    i2c_pack(value, sr1, status2, flags)
+}
+
+// A completed write reports its register pointer, optional two-byte value,
+// and whether the host records an I2C write transaction in its trace.
+@export("i2c_finish_write")
+pub fn i2c_finish_write(state: u32, current_pointer: u32, tx_count: u32, first: u32, second: u32, third: u32) -> u32 {
+    let pointer = current_pointer & 3u32
+    let result = 0u32
+    if (state & (I2C_ADDRESSED | I2C_READING)) == I2C_ADDRESSED {
+        result = 1u32 << 19u32
+        if tx_count != 0u32 {
+            pointer = first & 3u32
+            if tx_count >= 3u32 && pointer != 0u32 {
+                result = result | (1u32 << 18u32) | (second << 8u32) | third
+            }
+        }
+    }
+    result | (pointer << 16u32)
+}
+
+// The temperature is a rounded signed count of sixteenths of a degree. Pass
+// its two's-complement bits to preserve the host's tie-to-even conversion.
+@export("tmp102_word")
+pub fn tmp102_word(code: u32, config: u32) -> u32 {
+    let shift = if (config & 0x10u32) != 0u32 { 3u32 } else { 4u32 }
+    ((code & 65535u32) << shift) & 65535u32
+}
+
+// Resolve the next MCP3008 byte from the current three-byte command frame.
+// Output bits 0..7 contain the reply. Bit 8 requests a frame trace and reset.
+@export("spi_exchange")
+pub fn spi_exchange(byte: u32, count: u32, first: u32, second: u32, connected: u32, selected: u32, sample: u32) -> u32 {
+    let result = 0u32
+    if connected == 0u32 || selected == 0u32 {
+        result = 255u32
+    } else if count != 0u32 {
+        let command = if count == 1u32 { byte } else { second }
+        let code = if first == 1u32 && (command & 0xf0u32) == 0x80u32 { sample } else { 0u32 }
+        result = if count == 1u32 { (code >> 8u32) & 3u32 } else { code & 255u32 }
+    }
+    if count == 2u32 {
+        result | 256u32
+    } else {
+        result
+    }
+}
+
+// SPI write action in bits 32+: 0 ignore, 1 store, 2 exchange one byte,
+// 3 exchange two bytes. The lower words contain the write value and status.
+@export("spi_write")
+pub fn spi_write(offset: u32, value: u32, cr1: u32, status: u32) -> u64 {
+    let sr = status
+    let action = 1u32
+    if offset == 12u32 {
+        if (cr1 & 0x40u32) == 0u32 {
+            action = 0u32
+        } else {
+            action = if (cr1 & 0x800u32) != 0u32 { 3u32 } else { 2u32 }
+            sr = sr | 3u32
+        }
+    } else if offset == 8u32 {
+        action = 0u32
+    }
+    (value.to_u64() & 65535u64) | ((sr.to_u64() & 65535u64) << 16u64) | (action.to_u64() << 32u64)
+}
+
+@export("spi_read")
+pub fn spi_read(offset: u32, status: u32) -> u32 {
+    if offset == 12u32 { status & ~1u32 } else { status }
+}
+
+test "i2c repeated start and addressed read" {
+    let start = i2c_write(0u32, 0x101u32, 0x84u32, 7u32, I2C_ADDRESSED, 1u32, 1u32)
+    assert start == i2c_pack(0x101u32, 1u32, 3u32, I2C_END_WRITE | I2C_CLEAR_RX)
+    let ack = i2c_write(16u32, 0x91u32, 1u32, 3u32, 0u32, 1u32, 0u32)
+    assert ack == i2c_pack(0x91u32, 2u32, 3u32, I2C_ADDRESSED | I2C_READING | I2C_CLEAR_START | I2C_PREPARE_READ)
+    let nack = i2c_write(16u32, 0x91u32, 1u32, 3u32, 0u32, 0u32, 0u32)
+    assert nack == i2c_pack(0x91u32, 0x400u32, 3u32, I2C_READING | I2C_CLEAR_START | I2C_NACK)
+}
+
+test "i2c one byte read and status clear" {
+    let seen = I2C_ADDRESSED | I2C_READING | I2C_ADDR_SEEN
+    assert i2c_read(24u32, 3u32, 1u32, 2u32, 3u32, seen, 2u32, 0x12u32) ==
+        i2c_pack(3u32, 0x40u32, 3u32, I2C_ADDRESSED | I2C_READING | I2C_TRUNC_RX | I2C_LOG_READ)
+    assert i2c_read(16u32, 0u32, 1u32, 0x40u32, 0u32, 0u32, 1u32, 0x12u32) ==
+        i2c_pack(0x12u32, 0u32, 0u32, I2C_POP_RX)
+}
+
+test "tmp102 signed and pointer writes" {
+    assert tmp102_word(0xFFFFFF7Eu32, 0x60A0u32) == 0xF7E0u32
+    assert tmp102_word(0xFFFFFF7Eu32, 0x60B0u32) == 0xFBF0u32
+    assert i2c_finish_write(I2C_ADDRESSED, 0u32, 3u32, 2u32, 0x32u32, 0xC0u32) == 0xE32C0u32
+    assert i2c_finish_write(I2C_ADDRESSED, 0u32, 1u32, 2u32, 0u32, 0u32) == 0xA0000u32
+}
+
+test "mcp3008 command and disconnected reply" {
+    assert spi_exchange(1u32, 0u32, 0u32, 0u32, 1u32, 1u32, 755u32) == 0u32
+    assert spi_exchange(0x80u32, 1u32, 1u32, 0u32, 1u32, 1u32, 755u32) == 2u32
+    assert spi_exchange(0u32, 2u32, 1u32, 0x80u32, 1u32, 1u32, 755u32) == 499u32
+    assert spi_exchange(0u32, 2u32, 1u32, 0x80u32, 0u32, 1u32, 755u32) == 511u32
+    assert spi_exchange(0u32, 2u32, 1u32, 0x90u32, 1u32, 1u32, 755u32) == 256u32
+}
+
+test "spi control status and transfer widths" {
+    assert spi_write(12u32, 0x1234u32, 0x840u32, 2u32) == 0x300031234u64
+    assert spi_write(12u32, 0x1234u32, 0x40u32, 2u32) == 0x200031234u64
+    assert spi_write(12u32, 0x1234u32, 0u32, 2u32) == 0x000021234u64
+    assert spi_read(12u32, 3u32) == 2u32
+}

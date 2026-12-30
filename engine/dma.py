@@ -1,4 +1,5 @@
 """DMA1 channel registers and bounded transfer servicing between CPU slices."""
+from .blood_runtime import u32, u64
 from .serial_bus import SPI1, S_CR2, S_SR, S_DR, I2C1, I_DR, SR1
 
 DMA1 = 0x40020000
@@ -16,6 +17,18 @@ PERIPHERALS = {
     6: (I_DR, False, 'I2C1 RX'),
 }
 
+# Control, DMA request and status registers for each channel. UART status
+# is computed by the board because it reflects bytes in the receive queue.
+REQUESTS = (
+    (ADC + 8, 0, ADC),
+    (SPI1, S_CR2, S_SR),
+    (SPI1, S_CR2, S_SR),
+    (0, USART + 20, USART),
+    (0, USART + 20, USART),
+    (0, I2C1 + 4, SR1),
+    (0, I2C1 + 4, SR1),
+)
+
 
 class DMA:
     def __init__(self, board):
@@ -26,121 +39,95 @@ class DMA:
 
     def write(self, addr, value):
         r = self.r
-        if addr == DMA1 + 4:  # IFCR, write one to clear
-            for n in range(7):
-                flags = (value >> (4 * n)) & 15
-                if flags:
-                    r[DMA1] &= ~((15 if flags & 1 else flags) << (4 * n))
-                    if not r[DMA1] & (14 << (4 * n)):
-                        r[DMA1] &= ~(1 << (4 * n))
+        if addr == DMA1 + 4:  # IFCR, write one to clear.
+            r[DMA1] = u32('dma_clear_flags', r[DMA1], value)
         elif CHANNELS[0] <= addr < CHANNELS[-1] + 16:
             n, offset = divmod(addr - CHANNELS[0], 20)
             ccr = CHANNELS[n]
             if offset == 0:
-                if value & 1 and not r[ccr] & 1:
-                    self.counts[n] = r[ccr + 4]
-                    if self.counts[n]:
-                        self.active.add(n)
-                elif not value & 1:
+                state = u64('dma_channel_write', r[ccr], value, r[ccr + 4],
+                            self.counts[n], int(n in self.active))
+                r[ccr] = state & 65535
+                self.counts[n] = (state >> 16) & 65535
+                if state >> 32:
+                    self.active.add(n)
+                else:
                     self.active.discard(n)
-                r[ccr] = value & 0x7fff
-            elif not r[ccr] & 1:  # Counters and addresses lock while enabled.
-                r[addr] = value & (65535 if offset == 4 else 0xffffffff)
+            else:
+                result = u64('dma_register_write', r[ccr], offset, value)
+                if result >> 32:
+                    r[addr] = result & 0xffffffff
 
     def pending(self):
-        if not self.r[DMA1] or not self.r[AHBENR] & 1:
+        r = self.r
+        if not r[DMA1] or not r[AHBENR] & 1:
             return 0
-        mask = 0
-        for n, ccr in enumerate(CHANNELS):
-            if (self.r[DMA1] >> (4 * n)) & self.r[ccr] & 14:
-                mask |= 1 << (11 + n)
-        return mask
+        return u32('dma_pending', r[DMA1], r[AHBENR], *(r[ccr] for ccr in CHANNELS))
 
     def _ready(self, n):
         r = self.r
-        if not self.board._enabled(PERIPHERALS[n][0] & ~0x3ff):
-            return False
-        if n == 0:
-            return r[ADC + 8] & 256 and r[ADC] & 2
-        if n in (1, 2):
-            if n == 2 and r[S_CR2] & 1 and r[S_SR] & 1:
-                return False  # let the paired RX channel drain the last byte
-            flag = 1 if n == 1 else 2
-            return r[SPI1] & 0x40 and r[S_CR2] & flag and r[S_SR] & flag
-        if n in (3, 4):
-            request, status = (128, 128) if n == 3 else (64, 32)
-            return r[USART + 20] & request and self.board.read(USART) & status
-        return r[I2C1 + 4] & 0x800 and r[SR1] & (128 if n == 5 else 64)
+        primary, request, status = REQUESTS[n]
+        clock_enabled = bool(self.board._enabled(PERIPHERALS[n][0] & ~0x3ff))
+        return u32('dma_ready', n, r[CHANNELS[n]], int(clock_enabled),
+                   r[primary] if primary else 0, r[request] if request else 0,
+                   self.board.read(status) if status == USART else r[status])
 
     @staticmethod
     def _read(cpu, addr, size):
         # DMA operates only on the emulated flash and SRAM. Never dispatch
         # arbitrary addresses through MMIO, where accesses could recurse.
-        if (0 <= addr <= 65536 - size or
-                0x08000000 <= addr <= 0x08010000 - size or
-                0x20000000 <= addr <= 0x20005000 - size):
-            return int.from_bytes(cpu.mem_read(addr, size), 'little')
-        raise ValueError('DMA source outside memory')
+        if not u32('dma_memory_range', addr, size, 0):
+            raise ValueError('DMA source outside memory')
+        return int.from_bytes(cpu.mem_read(addr, size), 'little')
 
     @staticmethod
     def _write(cpu, addr, size, data):
-        if 0x20000000 <= addr <= 0x20005000 - size:
-            data &= (1 << (size * 8)) - 1
-            cpu.mem_write(addr, data.to_bytes(size, 'little'))
-        else:
+        if not u32('dma_memory_range', addr, size, 1):
             raise ValueError('DMA destination outside SRAM')
+        data &= u32('dma_width_mask', size)
+        cpu.mem_write(addr, data.to_bytes(size, 'little'))
 
     def _transfer(self, cpu, n):
         r = self.r
         ccr = CHANNELS[n]
         ctl = r[ccr]
-        memory_copy, tx = bool(ctl & 0x4000), bool(ctl & 16)
-        psize, msize = 1 << (ctl >> 8 & 3), 1 << (ctl >> 10 & 3)
-        paddr, maddr = r[ccr + 8], r[ccr + 12]
-        done = self.counts[n] - r[ccr + 4]
-        if ctl & 64:
-            paddr += done * psize
-        if ctl & 128:
-            maddr += done * msize
+        count, left = self.counts[n], r[ccr + 4]
+        addresses = u64('dma_transfer_addresses', ctl, r[ccr + 8], r[ccr + 12], count, left)
+        paddr, maddr = addresses & 0xffffffff, addresses >> 32
         base, send, label = PERIPHERALS[n]
+        plan = u32('dma_transfer_plan', ctl, paddr, base, int(send))
+        psize, msize, operation = plan & 15, (plan >> 4) & 15, plan >> 8
         try:
-            if max(psize, msize) > 4:
+            if operation == 0:
                 raise ValueError('Reserved DMA width')
-            if memory_copy:
+            if operation == 1:
+                raise ValueError('Unsupported peripheral request')
+            if operation in (2, 3):
                 label = 'Memory copy'
-                if tx:
+                if operation == 2:
                     self._write(cpu, paddr, psize, self._read(cpu, maddr, msize))
                 else:
                     self._write(cpu, maddr, msize, self._read(cpu, paddr, psize))
-            elif paddr != base or send != tx:
-                raise ValueError('Unsupported peripheral request')
-            elif tx:
-                mask = (1 << (psize * 8)) - 1
+            elif operation == 4:
+                mask = u32('dma_width_mask', psize)
                 self.board.write(paddr, self._read(cpu, maddr, msize) & mask, mask)
             else:
-                value = self.board.read(paddr) & ((1 << (psize * 8)) - 1)
+                value = self.board.read(paddr) & u32('dma_width_mask', psize)
                 self._write(cpu, maddr, msize, value)
         except ValueError as exc:
+            state = u64('dma_transfer_failure', ctl, r[DMA1], n)
+            r[DMA1], r[ccr] = state & 0xffffffff, state >> 32
             self.active.discard(n)
-            r[ccr] &= ~1
-            r[DMA1] |= 9 << (n * 4)  # TEIF, GIF
             self.board.log('DMA1', f'CH{n+1}  {exc}')
             return False
-        r[ccr + 4] -= 1
-        left = r[ccr + 4]
-        if left == 0:
-            r[DMA1] |= 3 << (n * 4)  # TCIF, GIF
-            self.board.log('DMA1', f'CH{n+1}  {label}  {self.counts[n]} × {msize} B')
-            if (ctl & 32) and not memory_copy:
-                r[ccr + 4] = self.counts[n]
-            else:
+        state = u64('dma_transfer_finish', ctl, r[DMA1], n, count, left)
+        r[DMA1], r[ccr + 4] = state & 0xffffffff, (state >> 32) & 65535
+        action = state >> 48
+        if action in (2, 3):
+            self.board.log('DMA1', f'CH{n+1}  {label}  {count} × {msize} B')
+            if action == 2:
                 self.active.discard(n)
-            return False
-        if left == self.counts[n] // 2:
-            r[DMA1] |= 5 << (n * 4)  # HTIF, GIF
-            if ctl & 4:
-                return False
-        return True
+        return action == 0
 
     def service(self, cpu):
         if not self.active or not self.r[AHBENR] & 1:
@@ -151,7 +138,7 @@ class DMA:
         for _ in range(128):
             progress = False
             for n in ready[:]:
-                if not self.r[CHANNELS[n]] & 0x4000 and not self._ready(n):
+                if not self._ready(n):
                     continue
                 progress = True
                 if not self._transfer(cpu, n):

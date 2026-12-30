@@ -136,15 +136,15 @@ The circuit can have two analog sensors at the same time. The TMP102 and HC-SR04
 
 In **Auto** mode, PinLab connects the sensors to their default pins. In **Manual** mode, you can add or remove wires. The wiring panel identifies open or incompatible connections and connection conflicts. See the [wiring exercises](LEARNING.md#practice-manual-wiring) for more information.
 
-## Browser and Blood experiments
+## Browser and Blood simulation
 
 The experimental static build runs the C compiler and STM32 simulator in a web worker. It needs no simulator server during use. The [browser experiment guide](experiments/browser-app/README.md) gives local build steps, verification results, and remaining limits.
 
-The [Blood GPIO experiment](experiments/blood/README.md) includes a small WebAssembly model and a browser benchmark. It compares the result with PinLab's Python model.
+The [Blood model](engine/blood/README.md) powers STM32 peripheral calculations and the numerical breadboard solver. Both simulator modes use the same WebAssembly artifact. The [GPIO benchmark](experiments/blood/README.md) compares it with a JavaScript reference.
 
 ## Developer setup
 
-The web app uses React, Vite, CodeMirror, and SVG. The backend uses Python, FastAPI, and Unicorn.
+The web app uses React, Vite, CodeMirror, and SVG. The backend uses Python, FastAPI, Unicorn, and the Blood WebAssembly model.
 
 ### Architecture
 
@@ -153,7 +153,7 @@ flowchart LR
     A["React + CodeMirror<br/>Browser"] <-->|HTTP API| B["FastAPI<br/>Python service"]
     B --> C["Zig + Clang + LLD<br/>ARM firmware"]
     C --> D["Unicorn<br/>Cortex-M3 emulator"]
-    D <--> E["STM32 peripherals<br/>GPIO · ADC · I²C · SPI · DMA"]
+    D <--> E["Blood WebAssembly<br/>GPIO · ADC · I²C · SPI · DMA"]
     E --> B
 ```
 

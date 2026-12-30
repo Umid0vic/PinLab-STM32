@@ -1,4 +1,4 @@
-namespace pinlab_gpio
+namespace pinlab_peripherals
 
 // Pure GPIO pin resolution from the STM32F103 model in engine/peripherals.py.
 // Bus, timer, and ultrasonic overrides are applied separately by the simulator.

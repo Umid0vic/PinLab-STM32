@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { simulate } from './breadboard'
+import { simulate } from './breadboard.js'
 
 export function useBreadboard(saved, project) {
   const [enabled, setEnabled] = useState(!!project.bread || !!saved?.enabled)

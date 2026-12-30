@@ -29,7 +29,7 @@ import {
   validatePart,
   endpointName,
   partLabel,
-} from './breadboard'
+} from './breadboard.js'
 import { BreadScene, formatVoltage } from './BreadScene'
 import { BreadDialog, Inspector, PartTray, Tool } from './BreadControls'
 import './breadboard.css'

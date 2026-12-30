@@ -4,3 +4,4 @@ capstone==5.0.9
 pyelftools==0.33
 fastapi==0.141.1
 uvicorn==0.52.1
+wasmtime==50.0.1

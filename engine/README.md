@@ -4,6 +4,9 @@ Start with `main.c` or import an STM32F103C8 project. Clang targets ARMv7-M, Thu
 
 For a physical Blue Pill, use **Export project** on a HAL example and build it with Arm GCC. See the [board guide](hal/README.md) for toolchain, wiring and voltage requirements. The **Download simulator ELF** option is intended for inspection. The introductory lab.h programs use supervisor calls for sleeping and completion that only work in PinLab.
 
+
+The production [Blood WebAssembly model](blood/README.md) calculates GPIO pin states, clocks, ADC sequences, PWM, SysTick, interrupt selection, serial-bus register transitions, and DMA transfer plans. Python supplies the register state, device queues, CPU memory access, and timing for these calculations. The browser build also uses the model for its numerical breadboard solver. Both simulator modes use the same compiled artifact.
+
 ## STM32 HAL programs
 
 Include `stm32f1xx_hal.h` to use the STM32F103xB CMSIS definitions, the [bundled ST drivers](hal/SOURCES.md), hardware vector table and hardware startup. The simulator builds and caches the trusted driver files separately from main.c. It supplies the preprocessed HAL definitions and links only the code needed by your program. Application files can include a project-specific `main.h`, GPIO setup, driver initialization and interrupt handlers.

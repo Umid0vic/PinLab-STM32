@@ -1,4 +1,4 @@
-"""Generate GPIO cases with the production PinLab peripheral model."""
+"""Generate GPIO cases through the production Python-to-Blood adapter."""
 import json
 from random import Random
 

@@ -3,6 +3,7 @@ WORKDIR /app/web
 COPY web/package.json web/package-lock.json ./
 RUN npm ci --no-fund --no-audit
 COPY web ./
+COPY engine/blood/peripherals.wasm ../engine/blood/peripherals.wasm
 RUN npm run build
 
 FROM python:3.12-slim-bookworm

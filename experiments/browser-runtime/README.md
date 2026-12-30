@@ -1,6 +1,6 @@
 # Browser firmware runtime experiment
 
-This experiment uses the existing PinLab `Machine` and peripheral models in Pyodide. Unicorn.js supplies the ARM CPU in WebAssembly. The C program executes as Thumb machine code. JavaScript memory hooks connect the CPU to the Python peripheral models.
+This experiment uses the PinLab `Machine` in Pyodide. Unicorn.js supplies the ARM CPU in WebAssembly. The C program executes as Thumb machine code. JavaScript memory hooks connect the CPU to the Python peripheral state. Python calls the shared [Blood model](../../engine/blood/README.md) for peripheral operations.
 
 ## Run the runtime test
 
@@ -34,7 +34,7 @@ The test uses WebAssembly Clang and LLD to compile C. It boots the resulting ELF
 
 ## Results
 
-One Node.js 22 test run on macOS ARM64 gave the following results. Actual times depend on the machine and browser.
+One Node.js 22 test run on macOS ARM64 before the Blood migration gave the following results. Actual times depend on the machine and browser.
 
 | Test | Compiler wall time | Runtime wall time |
 | --- | ---: | ---: |
@@ -51,11 +51,11 @@ One Node.js 22 test run on macOS ARM64 gave the following results. Actual times 
 
 Each continuous test executes 1200 ms of virtual time. The first HAL build includes the HAL driver files. Subsequent builds reuse these objects.
 
-For the same prebuilt Blink sample, the native simulator in Docker needed a median of 89.1 ms for five runs. The Node.js WASM runtime needed 449.6 ms. Both execute 1200 ms of virtual time. The WASM runtime removes the backend server requirement but takes more CPU time on this test.
+After the Blood migration, the Node.js WASM runtime completed the same prebuilt Blink sample in approximately 446 ms. Both runs execute 1200 ms of virtual time. The WASM runtime needs no backend server.
 
 ## Runtime interface
 
-Call `installUnicornBridge(pyodide, shimSource)` with the Python source from `unicorn_shim.py`. The function installs the Python `unicorn` module for PinLab. The return value includes `getFatalError()`. Call `machine.cpu.close()` when you release a machine.
+Call `installUnicornBridge(pyodide, shimSource)` with the Python source from `unicorn_shim.py`. The function installs the Python `unicorn` module for PinLab. The return value includes `getFatalError()`. Install the Blood bridge with `installBloodBridge` before the Python engine starts. Call `machine.cpu.close()` when you release a machine.
 
 ## Limits
 
