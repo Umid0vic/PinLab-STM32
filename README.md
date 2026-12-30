@@ -136,6 +136,12 @@ The circuit can have two analog sensors at the same time. The TMP102 and HC-SR04
 
 In **Auto** mode, PinLab connects the sensors to their default pins. In **Manual** mode, you can add or remove wires. The wiring panel identifies open or incompatible connections and connection conflicts. See the [wiring exercises](LEARNING.md#practice-manual-wiring) for more information.
 
+## Browser and Blood experiments
+
+The experimental static build runs the C compiler and STM32 simulator in a web worker. It needs no simulator server during use. The [browser experiment guide](experiments/browser-app/README.md) gives local build steps, verification results, and remaining limits.
+
+The [Blood GPIO experiment](experiments/blood/README.md) includes a small WebAssembly model and a browser benchmark. It compares the result with PinLab's Python model.
+
 ## Developer setup
 
 The web app uses React, Vite, CodeMirror, and SVG. The backend uses Python, FastAPI, and Unicorn.

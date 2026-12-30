@@ -21,7 +21,7 @@ import {
 } from 'lucide-react'
 import { Sensors } from './SensorLibrary'
 import { lessons } from './lessons'
-import { ReviewDeck } from './Review'
+import { ReviewDeck } from './Review.jsx'
 import { reviewFor } from './review'
 import { cLessons } from './cLessons.js'
 import { catalog, adc, volts } from './hardware'

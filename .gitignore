@@ -29,3 +29,6 @@ Thumbs.db
 
 # Intentional firmware example (includes public sample debug symbols)
 !sample/bluepill.elf
+
+# Generated browser experiment build
+web/dist-browser/

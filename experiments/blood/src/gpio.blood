@@ -1,0 +1,62 @@
+namespace pinlab_gpio
+
+// Pure GPIO pin resolution from the STM32F103 model in engine/peripherals.py.
+// Bus, timer, and ultrasonic overrides are applied separately by the simulator.
+@export("gpio_levels")
+pub fn gpio_levels(crl: u32, crh: u32, odr: u32, wired: u32, levels: u32, digital: u32) -> u32 {
+    let bits = levels & 65535u32
+    for n in 0u32..16u32 {
+        let config = if n < 8u32 { crl } else { crh }
+        let mode = (config >> (4u32 * (n & 7u32))) & 15u32
+        let mask = 1u32 << n
+        if (mode & 3u32) != 0u32 || (mode == 8u32 && (wired & mask) == 0u32) {
+            bits = (bits & ~mask) | (odr & mask)
+        }
+        if digital != 0u32 && mode == 0u32 {
+            bits = bits & ~mask
+        }
+    }
+    bits
+}
+
+@export("gpio_bsrr")
+pub fn gpio_bsrr(odr: u32, value: u32) -> u32 {
+    ((odr & ~(value >> 16u32)) | (value & 65535u32)) & 65535u32
+}
+
+@export("gpio_brr")
+pub fn gpio_brr(odr: u32, value: u32) -> u32 {
+    (odr & ~value) & 65535u32
+}
+
+// Resolve a sequence of register snapshots in one call. Each record comprises
+// CRL, CRH, ODR, wired mask, level mask and a digital-mode flag.
+@export("gpio_batch")
+pub fn gpio_batch(input: [u32], mut output: [u32]) -> u32 {
+    if input.len() % 6u64 != 0u64 || output.len() != input.len() / 6u64 {
+        return 0u32
+    }
+    for i in 0u64..output.len() {
+        let j = i * 6u64
+        output[i] = gpio_levels(input[j], input[j + 1u64], input[j + 2u64], input[j + 3u64], input[j + 4u64], input[j + 5u64])
+    }
+    1u32
+}
+
+test "output mode follows ODR" {
+    assert gpio_levels(0x33333333u32, 0x33333333u32, 0xA55Au32, 0xFFFFu32, 0xFFFFu32, 1u32) == 0xA55Au32
+}
+
+test "floating and pull inputs" {
+    assert gpio_levels(0x44444444u32, 0x88888888u32, 0xAAAAu32, 0x00FFu32, 0x0055u32, 1u32) == 0xAA55u32
+}
+
+test "analog mode disconnects digital buffer" {
+    assert gpio_levels(0u32, 0u32, 0u32, 0xFFFFu32, 0xFFFFu32, 1u32) == 0u32
+    assert gpio_levels(0u32, 0u32, 0u32, 0xFFFFu32, 0xFFFFu32, 0u32) == 65535u32
+}
+
+test "set wins over reset" {
+    assert gpio_bsrr(0xFFFFu32, 0x00FF0001u32) == 0xFF01u32
+    assert gpio_brr(0xFFFFu32, 0xAA55u32) == 0x55AAu32
+}

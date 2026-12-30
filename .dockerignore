@@ -17,3 +17,7 @@ Start PinLab.cmd
 Stop PinLab.cmd
 .DS_Store
 Thumbs.db
+
+web/dist-browser
+experiments/**/node_modules
+experiments/**/.blood

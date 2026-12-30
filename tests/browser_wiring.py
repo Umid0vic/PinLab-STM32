@@ -113,7 +113,7 @@ def reroute(p):
     p.goto(URL+'?lesson=light')
     expect(p.locator('.Running')).to_be_visible(timeout=30000)
     p.locator('.cm-content').click()
-    p.keyboard.press('Control+a')
+    p.keyboard.press('ControlOrMeta+a')
     p.keyboard.insert_text('''#include "lab.h"
 int main(void){
   serialBegin(115200);

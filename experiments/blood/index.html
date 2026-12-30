@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <link rel="icon" href="data:,">
+    <title>PinLab GPIO · Blood experiment</title>
+    <style>
+      :root { color-scheme: dark; font-family: system-ui, sans-serif; background: #10182d; color: #e5eeff; }
+      body { max-width: 760px; margin: 4rem auto; padding: 0 1.5rem; }
+      h1 { margin-bottom: .5rem; }
+      p { line-height: 1.5; color: #bac9e5; }
+      button { background: #ff9a34; border: 0; border-radius: .4rem; padding: .8rem 1rem; color: #10182d; font-weight: 700; }
+      table { width: 100%; border-collapse: collapse; margin-top: 1.5rem; }
+      th, td { padding: .8rem; text-align: left; border-bottom: 1px solid #35435e; }
+      th { font-size: .85rem; color: #bac9e5; }
+      td:last-child, th:last-child { text-align: right; }
+      td:nth-child(2) { font-variant-numeric: tabular-nums; }
+      @media (max-width: 500px) { body { margin-top: 2rem; } th, td { padding: .5rem; } }
+    </style>
+  </head>
+  <body>
+    <h1>PinLab GPIO experiment</h1>
+    <p>Compare the GPIO register model in JavaScript and Blood WebAssembly in this browser.</p>
+    <button id="run">Run benchmark</button>
+    <p id="status" role="status">Ready.</p>
+    <table id="results" hidden>
+      <thead><tr><th>Implementation</th><th>Median / 100k</th><th>Relative speed</th></tr></thead>
+      <tbody></tbody>
+    </table>
+    <p>For each implementation, the benchmark uses 5 warm-up runs and 9 samples. The test compares the outputs with a JavaScript reference model. The CLI test also uses the original Python peripheral model.</p>
+    <script type="module" src="./browser.mjs"></script>
+  </body>
+</html>

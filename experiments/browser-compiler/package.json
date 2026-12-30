@@ -1,0 +1,7 @@
+{
+  "name": "pinlab-browser-compiler-experiment",
+  "private": true,
+  "type": "module",
+  "scripts": { "test": "node test.mjs" },
+  "dependencies": { "microbit-clang-wasm": "21.11.0-alpha.1" }
+}

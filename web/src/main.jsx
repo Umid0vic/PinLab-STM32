@@ -1,3 +1,4 @@
+import { apiFetch, browserMode } from './api'
 import React, { useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
@@ -40,7 +41,7 @@ import { useBreadboard } from './useBreadboard'
 import { useBoard } from './useBoard'
 import { debugLabs } from './debugLabs.js'
 import { cLessons } from './cLessons.js'
-import { library, exportCube } from './projects'
+import { library, exportCube, saveBlob } from './projects'
 import './palette.css'
 import './style.css'
 import './course.css'
@@ -325,7 +326,7 @@ function Workspace({ project, select, done, finish }) {
   useEffect(() => {
     if (!readOnly || header) return
     const base = file === 'lab.h' ? '/api/' : '/api/drivers/'
-    fetch(base + file)
+    apiFetch(base + file)
       .then((r) => (r.ok ? r.text() : Promise.reject()))
       .then((text) => setHeaders((h) => ({ ...h, [file]: text })))
       .catch(() => {
@@ -790,7 +791,21 @@ function Workspace({ project, select, done, finish }) {
                     </button>
                   )}
                   {board.id && !binary && (
-                    <a href={'/api/firmware/' + board.id} download="pinlab.elf">
+                    <a
+                      href={'/api/firmware/' + board.id}
+                      download="pinlab.elf"
+                      onClick={async (event) => {
+                        if (!browserMode) return
+                        event.preventDefault()
+                        try {
+                          const response = await apiFetch('/api/firmware/' + board.id)
+                          if (!response.ok) throw Error('Firmware download failed.')
+                          saveBlob('pinlab.elf', await response.blob())
+                        } catch (error) {
+                          notify(error.message)
+                        }
+                      }}
+                    >
                       <Cpu size={16} />
                       Download simulator ELF
                     </a>
@@ -860,6 +875,11 @@ function Workspace({ project, select, done, finish }) {
         </span>
         <i className="bar detail" />
         <span className="detail">STM32F103C8T6</span>
+        {browserMode && (
+          <span className="detail" title="Compiler and emulator run on this device">
+            Browser experiment
+          </span>
+        )}
         <span className="detail">
           <b className="sep" />
           ARM Cortex-M3

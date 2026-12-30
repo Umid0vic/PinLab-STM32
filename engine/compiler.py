@@ -11,7 +11,8 @@ import sys
 import tempfile
 
 HERE = Path(__file__).resolve().parent
-ZIG = Path(find_spec('ziglang').origin).parent / 'zig'
+_zig_package = find_spec('ziglang')
+ZIG = Path(_zig_package.origin).parent / 'zig' if _zig_package else None
 
 HEADERS = {
     'lab.h': (HERE / 'lab.h').read_text(),
@@ -308,6 +309,8 @@ def _compiler_rt():
 
 
 def compile_firmware(source, files=None):
+    if ZIG is None:
+        raise BuildError('The native Zig compiler is not available.')
     validate_project(source, files)
     source = source.removeprefix('\ufeff')
     units = [('main.c', source)]

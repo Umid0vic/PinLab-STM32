@@ -79,7 +79,7 @@ def run():
     changed = original.decode().replace("500U", "100U")
     assert changed != original.decode()
     source.click()
-    page.keyboard.press("Control+a")
+    page.keyboard.press("ControlOrMeta+a")
     page.keyboard.insert_text(changed)
     click("Run")
     expect(page.locator(".stream")).to_contain_text("LED OFF")

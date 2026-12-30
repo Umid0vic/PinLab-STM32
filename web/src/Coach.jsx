@@ -14,7 +14,7 @@ import {
   X,
 } from 'lucide-react'
 import MemoryTrace from './MemoryTrace'
-import { Recall } from './Review'
+import { Recall } from './Review.jsx'
 import { lessons } from './lessons.js'
 import { cLessons } from './cLessons.js'
 

@@ -1,0 +1,10 @@
+{
+  "name": "pinlab-browser-runtime",
+  "private": true,
+  "type": "module",
+  "scripts": { "test": "node smoke.mjs" },
+  "dependencies": {
+    "@alexaltea/unicorn-js": "2.1.4",
+    "pyodide": "0.29.4"
+  }
+}

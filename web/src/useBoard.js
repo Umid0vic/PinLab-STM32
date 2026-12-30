@@ -1,15 +1,16 @@
+import { apiFetch, browserMode } from './api'
 import { useEffect, useRef, useState } from 'react'
 import { usePower } from './useBreadboard'
 import { signals, ledLevel } from './wiring'
 
 async function post(path, payload) {
-  const res = await fetch('/api/' + path, {
+  const res = await apiFetch('/api/' + path, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),
   })
   if (!res.headers.get('Content-Type')?.includes('application/json'))
-    throw Error('Simulator service unavailable. Restart the server and try again.')
+    throw Error(browserMode ? 'Browser simulator unavailable. Run the program again.' : 'Simulator service unavailable. Restart the server and try again.')
   const body = await res.json()
   if (!res.ok)
     throw Error(
@@ -18,7 +19,7 @@ async function post(path, payload) {
   return body
 }
 function release(id) {
-  if (id) fetch('/api/board/' + id, { method: 'DELETE', keepalive: true }).catch(() => {})
+  if (id) apiFetch('/api/board/' + id, { method: 'DELETE', keepalive: true }).catch(() => {})
 }
 function append(data, text, times, clock) {
   const rows = data.slice()

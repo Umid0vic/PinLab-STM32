@@ -1,3 +1,4 @@
+import { apiFetch, browserMode } from './api'
 import React, { useEffect, useRef, useState } from 'react'
 import {
   ArrowRight,
@@ -12,7 +13,7 @@ import {
   Usb,
   X,
 } from 'lucide-react'
-import { library, inspect, downloadKit } from './projects'
+import { library, inspect, downloadKit, saveBlob } from './projects'
 import { hex } from './hardware'
 
 function Report({ item }) {
@@ -228,7 +229,7 @@ export default function CubeTools({ project, board, close, select, hal, exportPr
                   disabled={busy}
                   onClick={() =>
                     act(async () => {
-                      const resp = await fetch('/api/cube/example')
+                      const resp = await apiFetch('/api/cube/example')
                       if (!resp.ok) throw Error('Sample unavailable. Try again.')
                       setPending(await inspect(new File([await resp.blob()], 'BluePill-demo.zip')))
                     })
@@ -238,6 +239,15 @@ export default function CubeTools({ project, board, close, select, hal, exportPr
                 </button>
                 <a
                   href="/api/cube/example"
+                  onClick={async (event) => {
+                    if (!browserMode) return
+                    event.preventDefault()
+                    await act(async () => {
+                      const response = await apiFetch('/api/cube/example')
+                      if (!response.ok) throw Error('Sample unavailable. Try again.')
+                      saveBlob('BluePill-demo.zip', await response.blob())
+                    })
+                  }}
                   download="BluePill-demo.zip"
                   aria-label="Download sample project"
                   title="Download sample project"

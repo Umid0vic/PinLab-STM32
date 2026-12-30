@@ -32,7 +32,7 @@ def tab(page, name):
 
 def edit(page, source):
     page.get_by_label("C source editor").click()
-    page.keyboard.press("Control+a")
+    page.keyboard.press("ControlOrMeta+a")
     page.keyboard.insert_text(source)
 
 

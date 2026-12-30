@@ -1,3 +1,4 @@
+import { apiFetch } from './api'
 // The original archive is retained in this browser for round-trip exports.
 // Project contents are uploaded only for inspection, builds and ZIP downloads.
 export async function library(op, arg) {
@@ -46,7 +47,7 @@ export async function inspect(file) {
     throw Error('Choose a ZIP, IOC, ELF, BIN or HEX file.')
   if (!file.size || file.size > 16 * 1024 * 1024) throw Error('Choose a non-empty file of up to 16 MiB.')
   const r = await checked(
-    await fetch('/api/cube/import?kind=' + kind, {
+    await apiFetch('/api/cube/import?kind=' + kind, {
       method: 'POST',
       headers: { 'Content-Type': 'application/octet-stream' },
       body: file,
@@ -78,14 +79,14 @@ export async function exportCube(source, files, archive) {
   const header = new DataView(new ArrayBuffer(4))
   header.setUint32(0, metadata.byteLength, true)
   const data = new Blob([header.buffer, metadata, archive || ''], { type: 'application/octet-stream' })
-  const response = await checked(await fetch('/api/cube/export', { method: 'POST', body: data }))
+  const response = await checked(await apiFetch('/api/cube/export', { method: 'POST', body: data }))
   if (!response.headers.get('Content-Type')?.includes('application/zip'))
     throw Error('Project export is unavailable.')
   saveBlob('PinLab-CubeIDE.zip', await response.blob())
 }
 
 export async function downloadKit(id) {
-  const r = await checked(await fetch('/api/flash-kit/' + id))
+  const r = await checked(await apiFetch('/api/flash-kit/' + id))
   if (!r.headers.get('Content-Type')?.includes('application/zip'))
     throw Error('Restart the board to prepare the flash kit.')
   saveBlob('BluePill-flash.zip', await r.blob())

@@ -27,13 +27,28 @@ class Machine:
     """One running program. The caller serializes access to tick for this board."""
 
     def __init__(self, source, files=None):
-        self.elf, self.warnings = compile_firmware(source, files)
+        elf, warnings = compile_firmware(source, files)
+        self._load_elf(elf, warnings)
+
+    @classmethod
+    def from_elf(cls, elf, warnings=''):
+        """Boot an executable produced by a PinLab-compatible compiler."""
+        machine = cls.__new__(cls)
+        machine._load_elf(elf, warnings)
+        return machine
+
+    def _load_elf(self, elf, warnings):
+        self.elf, self.warnings = elf, warnings
         self._setup()
         try:
             self._boot(ELFFile(BytesIO(self.elf)))
-        except BuildError:
-            raise
         except Exception as exc:
+            # Browser adapters own callback proxies that need explicit release.
+            close = getattr(self.cpu, 'close', None)
+            if close:
+                close()
+            if isinstance(exc, BuildError):
+                raise
             raise BuildError('Could not boot this firmware. Check main and the memory layout.') from exc
 
     @classmethod

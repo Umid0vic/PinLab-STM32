@@ -1,0 +1,8 @@
+{
+  "name": "pinlab-browser-experiment",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@alexaltea/capstone-js": "5.0.9"
+  }
+}

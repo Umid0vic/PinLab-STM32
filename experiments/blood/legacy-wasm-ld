@@ -1,0 +1,12 @@
+#!/bin/bash
+# LLVM 15 exports linear memory by default and rejects --export-memory.
+# Use this only for the Blood --dev build, without ThinLTO.
+set -euo pipefail
+: "${PINLAB_LEGACY_WASM_LD:?Set PINLAB_LEGACY_WASM_LD to the path of wasm-ld 15.}"
+args=()
+for arg in "$@"; do
+    if [[ "$arg" != '--export-memory' ]]; then
+        args+=("$arg")
+    fi
+done
+exec "$PINLAB_LEGACY_WASM_LD" "${args[@]}"
