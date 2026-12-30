@@ -1,4 +1,4 @@
-import { apiFetch, browserMode } from './api'
+import { apiFetch } from './api'
 import React, { useEffect, useRef, useState } from 'react'
 import {
   ArrowRight,
@@ -240,7 +240,6 @@ export default function CubeTools({ project, board, close, select, hal, exportPr
                 <a
                   href="/api/cube/example"
                   onClick={async (event) => {
-                    if (!browserMode) return
                     event.preventDefault()
                     await act(async () => {
                       const response = await apiFetch('/api/cube/example')
@@ -416,12 +415,12 @@ export default function CubeTools({ project, board, close, select, hal, exportPr
               </li>
               <li>
                 Install STM32CubeProgrammer on your computer. Open <code>bluepill.hex</code>, verify the
-                address, then program and verify the device. Alternatively, use the included Python
+                address, then program and verify the device. Alternatively, use the included Node.js
                 helper with the CLI installed.
               </li>
             </ol>
             <h3>Local file check</h3>
-            <code className="snippet">python3 flash_bluepill.py bluepill.bin</code>
+            <code className="snippet">node flash_bluepill.mjs bluepill.bin</code>
             <p>
               This checks the file without accessing hardware. The separate <code>--flash</code> option
               requests a write, verification and reset. Verify the device and wiring yourself before

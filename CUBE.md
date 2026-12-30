@@ -44,7 +44,7 @@ HAL_Delay(250);
 2. In **Cube tools → Import**, choose that ELF and **Open firmware**. Confirm that the initial stack pointer looks like an SRAM address and the reset vector is an odd flash address. Cortex-M uses the low bit of a code pointer for Thumb state.
 3. Choose **Step** to inspect startup or **Run** to observe the program. Compare the LED, serial text and sensor response with the source run. Binary mode starts at reset and has no C line breakpoints. The image supplies its own startup code.
 4. Choose **Cube tools → Flash → Download flash kit**. Check the SHA-256 digest shown in the panel. It covers the actual flash bytes. The kit includes a matching BIN, HEX, digest, local helper and wiring instructions. ELF debugging information is outside the flash image. Gaps between populated regions in ELF or HEX are filled with `0xFF`.
-5. Extract the kit. In the directory containing `bluepill.bin`, run `python3 flash_bluepill.py bluepill.bin` for a file check. This leaves the device untouched. Read [FLASHING.md](engine/hal/FLASHING.md) to program locally with a 3.3 V SWD connection, ST-LINK and STM32CubeProgrammer.
+5. Extract the kit. In the directory containing `bluepill.bin`, run `node flash_bluepill.mjs bluepill.bin` for a file check. This leaves the device untouched. Read [FLASHING.md](engine/hal/FLASHING.md) to program locally with a 3.3 V SWD connection, ST-LINK and STM32CubeProgrammer.
 
 **Programming can replace an existing bootloader.** Back up the device, check the exact chip and supply, keep BOOT0 low and verify the image origin. Only program trusted firmware. The hosted simulator has no direct USB access. The helper requires an explicit `--flash` to request writing, verification and reset. Verify the result on your physical board.
 

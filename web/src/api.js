@@ -1,6 +1,4 @@
-// The production server remains the default. The browser build sends the same
-// API requests to a dedicated local worker, without network uploads.
-export const browserMode = import.meta.env?.MODE === 'browser'
+// Every simulator request goes to the dedicated local worker.
 let worker
 let nextId = 0
 const pending = new Map()
@@ -32,7 +30,6 @@ function browserWorker() {
   return worker
 }
 export async function apiFetch(path, options = {}) {
-  if (!browserMode) return fetch(path, options)
   const data = options.body instanceof Blob
     ? new Uint8Array(await options.body.arrayBuffer())
     : new TextEncoder().encode(options.body ?? '')

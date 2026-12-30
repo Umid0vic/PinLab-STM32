@@ -1,6 +1,6 @@
 # Blood peripheral and circuit model
 
-PinLab uses one import-free WebAssembly module for its production peripheral and numerical circuit models. Blood 0.0.22 is the pinned compiler. The compiled `peripherals.wasm` file is in the repository so regular Docker and browser builds do not need a Blood compiler.
+PinLab uses one import-free WebAssembly module for its production peripheral and numerical circuit models. Blood 0.0.22 is the pinned compiler. The compiled `peripherals.wasm` file is in the repository so regular browser builds do not need a Blood compiler.
 
 ## Model structure
 
@@ -12,9 +12,9 @@ PinLab uses one import-free WebAssembly module for its production peripheral and
 | `src/dma.blood` | DMA channel control, readiness, transfer widths, memory range checks, completion and interrupt flags |
 | `src/circuit.blood` | Breadboard matrix factorization, voltage solve, diode convergence, capacitor substeps |
 
-Python retains the register bank, peripheral queues and log messages, CPU memory access, and event scheduling. It calls the pure model functions through [`blood_runtime.py`](../blood_runtime.py). The native service uses Wasmtime. The browser worker uses the JavaScript WebAssembly runtime through `blood-bridge.mjs`. The breadboard builds circuit topology in JavaScript and solves the numerical model directly in WebAssembly.
+JavaScript retains the register bank, peripheral queues and log messages, CPU memory access, and event schedule. The [peripherals adapter](../js/peripherals.mjs) calls the model directly through WebAssembly. The breadboard uses JavaScript to build circuit topology and Blood to calculate voltages.
 
-The runtime reuses identical results for selected pure register operations. The GPIOB read cache changes when virtual-time signals or relevant registers change. This prevents unnecessary WebAssembly calls during repeated firmware polls.
+The simulator caches selected register reads. The GPIO cache changes when virtual-time signals or relevant registers change. This reduces WebAssembly calls during repeated firmware polls.
 
 ## Rebuild the model
 
@@ -36,14 +36,13 @@ engine/blood/build.sh
 
 ## Verify the model
 
-The Blood package contains 20 tests. The native engine suite includes additional bridge tests for unsigned values, 64-bit time arguments, concurrent native instances, and the GPIOB cache. Frontend tests exercise the real Blood circuit solver.
+The Blood package contains 20 tests. The JavaScript engine suite tests the production adapter, including unsigned values, time arguments, GPIO cache, DMA and serial buses. Frontend tests use the Blood circuit solver.
 
 ```sh
-docker compose build
-docker compose run --rm --no-deps simulator python -m unittest discover -s engine -t .
-npm test --prefix web
+npm test
+node experiments/blood/bench.mjs
 ```
 
-The migration matched 69,632 GPIO, timers, ADC, clock and interrupt cases, 32,000 serial-bus operations, 20,000 DMA cases, and 2,400 randomized circuit frames against the previous model. All 92 complete firmware frames from the 23 numbered examples also matched the reference simulator. See the [browser runtime tests](../../experiments/browser-runtime/README.md) for the combined toolchain and browser checks.
+The migration matched 69,632 GPIO, timers, ADC, clock and interrupt cases, 32,000 serial-bus operations, 20,000 DMA cases, and 2,400 randomized circuit frames against the previous model. The JavaScript port matched 59,952 peripheral operations and 18,058 observations against the previous Python adapter. All 92 complete firmware frames from the 23 numbered examples also matched the previous browser simulator. See the [browser runtime tests](../../experiments/browser-runtime/README.md) for the combined toolchain and browser checks.
 
 The [Blood license](BLOOD-LICENSE.txt) applies to the portions of the Blood runtime in this module.

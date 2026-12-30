@@ -4,12 +4,11 @@ Start with `main.c` or import an STM32F103C8 project. Clang targets ARMv7-M, Thu
 
 For a physical Blue Pill, use **Export project** on a HAL example and build it with Arm GCC. See the [board guide](hal/README.md) for toolchain, wiring and voltage requirements. The **Download simulator ELF** option is intended for inspection. The introductory lab.h programs use supervisor calls for sleeping and completion that only work in PinLab.
 
-
-The production [Blood WebAssembly model](blood/README.md) calculates GPIO pin states, clocks, ADC sequences, PWM, SysTick, interrupt selection, serial-bus register transitions, and DMA transfer plans. Python supplies the register state, device queues, CPU memory access, and timing for these calculations. The browser build also uses the model for its numerical breadboard solver. Both simulator modes use the same compiled artifact.
+The production [Blood WebAssembly model](blood/README.md) calculates GPIO pin states, clocks, ADC sequences, PWM, SysTick, interrupt selection, serial-bus register transitions, and DMA transfer plans. JavaScript supplies register state, device queues, CPU memory access, and virtual time. The breadboard uses the same model for its numerical solver.
 
 ## STM32 HAL programs
 
-Include `stm32f1xx_hal.h` to use the STM32F103xB CMSIS definitions, the [bundled ST drivers](hal/SOURCES.md), hardware vector table and hardware startup. The simulator builds and caches the trusted driver files separately from main.c. It supplies the preprocessed HAL definitions and links only the code needed by your program. Application files can include a project-specific `main.h`, GPIO setup, driver initialization and interrupt handlers.
+Include `stm32f1xx_hal.h` to use the STM32F103xB CMSIS definitions, the [bundled ST drivers](hal/SOURCES.md), hardware vector table and hardware startup. The simulator builds and caches the trusted driver files separately from main.c. The compiler loads the HAL headers in its virtual filesystem. The linker includes the code for your program. Application files can include a project-specific `main.h`, GPIO setup, driver initialization and interrupt handlers.
 
 The startup sets the CMSIS clock variable to the 8 MHz HSI reset frequency. Call `HAL_Init()` before enabling the GPIO and peripheral clocks. The weak SysTick handler calls `HAL_IncTick()` every millisecond. If you replace it, keep that call so HAL delays and timeouts work. The HAL examples include pin, peripheral and interrupt configuration. The [bus guide](BUSES.md) explains the controller registers, wiring and DMA channel mapping.
 
@@ -106,39 +105,39 @@ Set a breakpoint on an executable statement before running. A source line maps t
 
 ## Local verification
 
-From the repository root with the Python dependencies installed, run the engine suite and the web lesson suite separately.
+Install the Node.js dependencies at the repository root. Run the engine and curriculum tests.
 
 ```sh
-python -m unittest -v engine.test_engine engine.test_buses engine.test_cube_build
-python -m unittest discover -s tests -v
+npm ci
+npm test
 ```
 
-The Python entry point also works without the web interface.
+The JavaScript engine also works without the web interface. The test helper supplies the compiler, CPU, disassembler and Blood model.
 
-```python
-from engine import Machine
-
-board = Machine('''#include "lab.h"
+```js
+import { testRuntime } from './tests/runtime.mjs'
+const { machine } = await testRuntime()
+const board = await machine(`#include "lab.h"
 int main(void) {
     serialBegin(115200);
     serialPrintInt(analogRead(PA0));
     return 0;
-}''')
-state = board.tick(100, {"adc": 2048})
-assert state["serial"] == "2048"
-assert state["stopped"] and not state["error"]
+}`)
+const frame = board.tick(100, { adc: 2048 })
+console.log(frame.serial) // 2048
+board.close()
 ```
 
-For a source project, pass `Machine(source, files)`. The first argument is the text of `main.c`. The second is a dictionary of the remaining relative paths and their C or header text. The [clock and project tests](test_cube_build.py) include a complete example. Use `Machine.from_binary(image)` for a raw flash image supplied as bytes.
+Pass a source string and optional project files to the compiler. Use `runtime.fromElf(elf, warnings)` for a compiled source project. Use `runtime.fromBinary(image)` for a validated flash image. The [machine tests](js/machine.test.mjs) show examples of CPU steps, breakpoints, and raw firmware.
 
-Each call supplies the current input levels through `adc`, `adc3`, `button`, `motion`, `distance`, `tmp102` (degrees Celsius), `mcp3008` (CH0 code), optional new `rx` text and a list of source line numbers under `breakpoints`. A duration of 0 snapshots the board and -1 steps. Positive durations run in milliseconds. Use `state["clockHz"]` for HCLK in hertz, `state["time"]` for elapsed virtual milliseconds and `state["break"]` to detect a breakpoint.
+Each tick supplies current input levels through `adc`, `adc3`, `button`, `motion`, `distance`, `tmp102`, `mcp3008`, and optional `rx` text. The `breakpoints` array contains source line numbers. A duration of 0 returns board state. A duration of -1 executes one instruction. Positive durations run in milliseconds. Use `frame.clockHz` for HCLK in hertz, `frame.time` for virtual milliseconds, and `frame.break` to detect a breakpoint.
 
-Omit either bus sensor key or pass `None` to disconnect it. The `bus` array contains new transactions with fields `time`, `bus` and `detail`.
+Omit a bus sensor key or pass `null` to disconnect it. The `bus` array contains new transactions with fields `time`, `bus`, and `detail`.
 
-The `serial` field contains newly transmitted bytes decoded as UTF-8. Each nonempty line in this response, ignoring carriage returns, has one entry in `serialTimes`. It records the virtual time of the first byte in milliseconds. If a line spans requests, keep the timestamp of its first fragment.
+The `serial` field contains newly transmitted bytes as UTF-8 text. The `serialTimes` array contains the virtual time of the first byte of each nonempty line in milliseconds. If a line spans requests, use the timestamp of its first fragment.
 
 ## Host requirements
 
-Run this development service privately on Linux with `libseccomp.so.2`, the pinned Python dependencies and a writable temporary directory. Clang reads the source through standard input. A syscall filter denies opening files even from preprocessor macros and inline assembler directives. LLD uses fixed arguments with dependent-library lookup disabled. Both subprocesses have CPU, memory, output and wall-time bounds. The arithmetic helper build uses only trusted bundled sources in a separate temporary directory.
+The compiler and CPU execute in WebAssembly in a dedicated web worker. JavaScript parses firmware, maps debug line tables, and controls each CPU session. The compiler uses a bounded virtual project filesystem. The project tools check path names, archive sizes, ELF segments, HEX records, and flash vectors before they load files.
 
-These controls support local experimentation. The emulator and debug parser run in the application process. Keep the service behind the private preview or a loopback port and avoid exposing it to untrusted users.
+The standard Node.js server supplies static files. It listens on the loopback address. See the [browser build guide](../experiments/browser-app/README.md) for deployment details.

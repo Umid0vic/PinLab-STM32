@@ -11,6 +11,14 @@ export function gpioLevels(crl, crh, odr, wired, levels, digital) {
   return bits
 }
 
+function gpioBsrr(odr, bsrr) {
+  return ((odr & ~(bsrr >>> 16)) | (bsrr & 65535)) & 65535
+}
+
+function gpioBrr(odr, brr) {
+  return (odr & ~brr) & 65535
+}
+
 function equal(actual, expected, label) {
   if (actual !== expected) throw new Error(`${label}: expected ${expected}, got ${actual}`)
 }
@@ -20,7 +28,8 @@ function checkOutput(output, expected) {
   for (let i = 0; i < expected.length; i++) equal(output[i], expected[i], `Snapshot ${i}`)
 }
 
-// The JS reference is independent of the production Blood module. The CLI can also check cases from the Python adapter.
+// The JavaScript reference is independent of the production Blood module.
+// The CLI checks the same fixed input sequence through the production board adapter.
 export function browserCases() {
   let seed = 78313
   function next() {
@@ -35,8 +44,8 @@ export function browserCases() {
     const bsrr = next(), brr = next() & 65535
     return [crl, crh, odr, wired, levels, digital,
       gpioLevels(crl, crh, odr, wired, levels, digital),
-      bsrr, ((odr & ~(bsrr >>> 16)) | (bsrr & 65535)) & 65535,
-      brr, (odr & ~brr) & 65535]
+      bsrr, gpioBsrr(odr, bsrr),
+      brr, gpioBrr(odr, brr)]
   })
 }
 
@@ -49,7 +58,9 @@ export function benchmark(bytes, cases) {
   for (const [crl, crh, odr, wired, levels, digital, pins, bsrr, setReset, brr, reset] of cases) {
     equal(gpioLevels(crl, crh, odr, wired, levels, digital), pins, 'JS pin levels')
     equal(wasm.gpio_levels(crl, crh, odr, wired, levels, digital), pins, 'Blood pin levels')
+    equal(gpioBsrr(odr, bsrr), setReset, 'JS BSRR')
     equal(wasm.gpio_bsrr(odr, bsrr), setReset, 'Blood BSRR')
+    equal(gpioBrr(odr, brr), reset, 'JS BRR')
     equal(wasm.gpio_brr(odr, brr), reset, 'Blood BRR')
   }
 

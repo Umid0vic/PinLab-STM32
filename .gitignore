@@ -30,8 +30,12 @@ Thumbs.db
 # Intentional firmware example (includes public sample debug symbols)
 !sample/bluepill.elf
 
-# Generated browser experiment build
+# Generated browser build and test output
 web/dist-browser/
+web/.browser-assets/
+/.wrangler/
+test-results/
+playwright-report/
 
 # Local private preview deployment settings
 /.pinlab-preview.wrangler.json

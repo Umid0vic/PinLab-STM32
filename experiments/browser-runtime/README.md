@@ -1,67 +1,53 @@
-# Browser firmware runtime experiment
+# JavaScript firmware runtime
 
-This experiment uses the PinLab `Machine` in Pyodide. Unicorn.js supplies the ARM CPU in WebAssembly. The C program executes as Thumb machine code. JavaScript memory hooks connect the CPU to the Python peripheral state. Python calls the shared [Blood model](../../engine/blood/README.md) for peripheral operations.
+PinLab uses a JavaScript controller with Unicorn.js for the ARM CPU and Capstone.js for Thumb disassembly. The controller loads ELF firmware, maps STM32 memory, controls virtual time and IRQs, and parses DWARF line tables. The [Blood WebAssembly model](../../engine/blood/README.md) supplies peripheral calculations.
 
-## Run the runtime test
+## Run the runtime tests
 
-Install Node.js 22 or later. Open this directory in a terminal.
+Install Node.js 22.12 or later. Open the repository root in a terminal.
 
 ```sh
 npm ci
+node --test engine/js/machine.test.mjs engine/js/peripherals.test.mjs
 npm test
 ```
 
-The test uses the STM32 sample in `sample/bluepill.bin`. It checks actual UART output and PB0 state changes. It also checks a Thumb arithmetic operation and breakpoint changes. The test needs no PinLab server.
+The tests cover raw and compiled firmware, ARM instruction steps, source breakpoints, interrupt context, CPU faults, GPIO, clocks, buses, and DMA. The migration compared 92 complete frames across all 23 numbered firmware examples with the prior Pyodide runtime. Every field matched.
 
-## Run the complete toolchain test
+## Measure performance
 
-Install the dependencies in `experiments/browser-app` and `experiments/browser-compiler`. From the repository root, create a Python archive and run the test.
+Build and start PinLab. In a separate terminal, install Chromium and run the benchmark.
 
 ```sh
-python3 experiments/browser-app/prepare-python.py /tmp/pinlab-browser-test
-node experiments/browser-runtime/integration-smoke.mjs /tmp/pinlab-browser-test/engine.zip
+npx playwright install chromium
+npm run benchmark
 ```
 
-The test uses WebAssembly Clang and LLD to compile C. It boots the resulting ELF with `Machine.from_elf`. It verifies output for these examples.
+The benchmark starts a fresh browser context for each run. It loads the prebuilt `sample/bluepill.bin`, initializes the worker, and executes 1200 ms of virtual time. It checks serial output and both PB0 states.
 
-- Hello, STM32! serial output.
-- HAL GPIO blink.
-- TMP102 over I²C.
-- MCP3008 over SPI.
-- DMA copy in RAM.
-- UART, ADC, I²C, and SPI DMA.
-- SysTick interrupts.
+Use the `PINLAB_BASELINE_URL` environment variable to compare an earlier static build. `PINLAB_URL` selects the current build. Use `PINLAB_BENCHMARK_SOURCE=examples/16-hal-uart.c` to include the first HAL compile. Both builds must serve the same firmware request interface.
 
-## Results
+### Measured results
 
-One Node.js 22 test run on macOS ARM64 before the Blood migration gave the following results. Actual times depend on the machine and browser.
+Chromium on the development Mac gave these medians. The prebuilt firmware test used five runs. The source test used three runs.
 
-| Test | Compiler wall time | Runtime wall time |
+| Test | Previous Pyodide runtime | JavaScript + Blood |
 | --- | ---: | ---: |
-| Hello, STM32! | 837 ms | 275 ms |
-| HAL blink | 3176 ms | 627 ms |
-| TMP102 I²C | 87 ms | 584 ms |
-| MCP3008 SPI | 83 ms | 625 ms |
-| DMA RAM copy | 83 ms | 573 ms |
-| UART DMA | 83 ms | 594 ms |
-| ADC DMA | 87 ms | 604 ms |
-| I²C DMA | 92 ms | 682 ms |
-| SPI DMA | 100 ms | 610 ms |
-| SysTick | 50 ms | 28 ms |
+| Prebuilt firmware startup | 1252.7 ms | 66.4 ms |
+| 1200 ms virtual time, prebuilt | 416.0 ms | 298.5 ms |
+| Cold HAL source compile + startup | 4651.7 ms | 3310.5 ms |
+| 1200 ms virtual time, HAL source | 368.4 ms | 254.0 ms |
 
-Each continuous test executes 1200 ms of virtual time. The first HAL build includes the HAL driver files. Subsequent builds reuse these objects.
-
-After the Blood migration, the Node.js WASM runtime completed the same prebuilt Blink sample in approximately 446 ms. Both runs execute 1200 ms of virtual time. The WASM runtime needs no backend server.
+The two builds produced the same serial output, virtual time, and final pin states. These results depend on the machine, browser, source, and network.
 
 ## Runtime interface
 
-Call `installUnicornBridge(pyodide, shimSource)` with the Python source from `unicorn_shim.py`. The function installs the Python `unicorn` module for PinLab. The return value includes `getFatalError()`. Install the Blood bridge with `installBloodBridge` before the Python engine starts. Call `machine.cpu.close()` when you release a machine.
+Call `createMachineRuntime` in `engine/js/machine.mjs` with the Unicorn and Capstone factories, the Capstone WebAssembly URL, and the Blood instance exports. Call `runtime.fromElf(elf, warnings)` or `runtime.fromBinary(image)`. Each machine supplies `tick(ms, inputs)` and `close()`.
 
 ## Limits
 
-- Unicorn.js 2.1.4 has no public interface for explicit CPU model selection or translation block flush. This experiment uses its ARM M-class default. The breakpoint test verifies changes to an existing code block.
-- The current Unicorn.js WebAssembly module can trap on invalid guest memory access. The smoke test reproduces this failure. The bridge reports the failure through `getFatalError()`. Discard the worker and create a new worker after such a failure.
-- The raw binary smoke test omits the ELF parser and disassembler. The complete toolchain test supplies the actual PyELFtools and Capstone components.
-- The WebAssembly CPU uses the same Unicorn core as the native engine, with some API differences. Timing remains approximate.
+- Unicorn.js 2.1.4 uses its ARM M-class default CPU model. Its public API has no explicit CPU-model selection or translation-block flush.
+- Some invalid guest memory accesses can cause a WebAssembly trap. The worker reports the error and the interface creates a new worker for the next run.
+- Timing is approximate. Interrupts execute without nesting or priority arbitration.
 
-The browser app needs the corresponding third-party licenses and source availability. Unicorn.js uses GPL-2.0. Pyodide uses MPL-2.0. The dependency files are available from the package registry and are outside this source directory.
+Unicorn.js uses GPL-2.0. Capstone uses BSD-3-Clause. The dependency files are available from the package registry and are outside this source directory.

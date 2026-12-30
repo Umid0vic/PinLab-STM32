@@ -1,4 +1,4 @@
-import { apiFetch, browserMode } from './api'
+import { apiFetch } from './api'
 import React, { useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
@@ -795,7 +795,6 @@ function Workspace({ project, select, done, finish }) {
                       href={'/api/firmware/' + board.id}
                       download="pinlab.elf"
                       onClick={async (event) => {
-                        if (!browserMode) return
                         event.preventDefault()
                         try {
                           const response = await apiFetch('/api/firmware/' + board.id)
@@ -875,11 +874,9 @@ function Workspace({ project, select, done, finish }) {
         </span>
         <i className="bar detail" />
         <span className="detail">STM32F103C8T6</span>
-        {browserMode && (
-          <span className="detail" title="Compiler and emulator run on this device">
-            Browser experiment
-          </span>
-        )}
+        <span className="detail" title="Compiler and emulator run on this device">
+          Local browser runtime
+        </span>
         <span className="detail">
           <b className="sep" />
           ARM Cortex-M3

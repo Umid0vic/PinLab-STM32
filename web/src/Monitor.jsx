@@ -1,4 +1,3 @@
-import { browserMode } from './api'
 import React, { useLayoutEffect, useRef, useState } from 'react'
 import {
   Terminal,
@@ -61,9 +60,7 @@ function Serial({ board }) {
         {!logs.length && !diagnostic && (
           <div className="empty">
             {phase === 'Building'
-              ? browserMode
-                ? 'Preparing local compiler and Cortex-M3 firmware…'
-                : 'Compiling main.c for Cortex-M3…'
+              ? 'Preparing local compiler and Cortex-M3 firmware…'
               : phase === 'Ready'
                 ? 'Run the program to see USART1 output.'
                 : phase === 'Finished'

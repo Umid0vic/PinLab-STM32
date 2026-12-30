@@ -4,9 +4,9 @@
   "description": "Interactive STM32F103C8 learning lab",
   "scripts": {
     "test": "node --test",
-    "dev": "vite",
-    "build": "vite build",
-    "build:browser": "vite build --mode browser --outDir dist-browser && node ../experiments/browser-app/prepare.mjs dist-browser",
+    "dev": "node ../experiments/browser-app/prepare.mjs .browser-assets && vite",
+    "build": "vite build --outDir dist-browser && node ../experiments/browser-app/prepare.mjs dist-browser",
+    "build:browser": "npm run build",
     "format": "prettier --write src vite.config.js"
   },
   "type": "module",

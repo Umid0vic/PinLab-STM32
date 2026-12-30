@@ -18,39 +18,34 @@ PinLab provides an STM32 simulator, a C editor, a debugger, a virtual breadboard
 
 ## Quick start
 
-| macOS | Windows | Linux |
-| :---: | :---: | :---: |
-| Docker Desktop | Docker Desktop (Linux containers) | Docker Engine + Compose |
+PinLab runs on macOS, Windows, and Linux. Install [Node.js](https://nodejs.org/) 22.12 or later.
 
-1. Install and start [Docker Desktop](https://www.docker.com/products/docker-desktop/) or [Docker Engine with Compose](https://docs.docker.com/compose/install/).
-2. Clone the repository with Git, or select **Code → Download ZIP** in GitHub and extract the ZIP file.
+1. Clone the repository or download and extract the GitHub ZIP file.
 
    ```sh
    git clone https://github.com/Umid0vic/PinLab-STM32.git
    cd PinLab-STM32
    ```
 
-3. Open a terminal in the folder that contains `compose.yaml`.
-4. Start the simulator.
+2. Install the dependencies and start PinLab.
 
    ```sh
-   docker compose up -d --build
+   npm ci
+   npm start -- --open
    ```
 
-   The first build downloads the compiler, emulator, and web dependencies. It can take several minutes.
+3. Open **[http://127.0.0.1:3000](http://127.0.0.1:3000)** if the browser does not open automatically.
 
-5. Open **[http://127.0.0.1:3000](http://127.0.0.1:3000)** in your browser.
-
-Use these commands for subsequent sessions.
+The first start creates the static build. Later starts reuse it. Press Ctrl+C in the terminal to stop the local server.
 
 | Action | Command |
 | --- | --- |
-| Start the simulator | `docker compose up -d` |
-| Stop the simulator | `docker compose stop` |
-| See the server log | `docker compose logs -f simulator` |
-| Rebuild after a source change | `docker compose up -d --build` |
+| Start | `npm start` |
+| Start after a source change | `npm start -- --build --open` |
+| Use a different local port | `npm start -- --port 3081` |
+| Frontend development | `npm run dev` |
 
-After the first build, the simulator can start offline. The Compose service listens on the local computer only. To change the host port, edit the first `3000` in `127.0.0.1:3000:3000` in [compose.yaml](compose.yaml).
+The local server supplies static files. The browser compiles and executes all firmware on your device. After the first build, PinLab can start offline.
 
 ## Explore PinLab
 
@@ -138,129 +133,86 @@ In **Auto** mode, PinLab connects the sensors to their default pins. In **Manual
 
 ## Browser and Blood simulation
 
-The experimental static build runs the C compiler and STM32 simulator in a web worker. It needs no simulator server during use. The [browser experiment guide](experiments/browser-app/README.md) gives local build steps, verification results, and remaining limits.
-
-The [Blood model](engine/blood/README.md) powers STM32 peripheral calculations and the numerical breadboard solver. Both simulator modes use the same WebAssembly artifact. The [GPIO benchmark](experiments/blood/README.md) compares it with a JavaScript reference.
-
-## Developer setup
-
-The web app uses React, Vite, CodeMirror, and SVG. The backend uses Python, FastAPI, Unicorn, and the Blood WebAssembly model.
+PinLab uses a JavaScript web worker for the firmware compiler, CPU, debugger, and project tools. The [Blood model](engine/blood/README.md) supplies peripheral calculations and the numerical breadboard solver. The production static build needs no Python runtime, Docker, or backend service.
 
 ### Architecture
 
 ```mermaid
 flowchart LR
-    A["React + CodeMirror<br/>Browser"] <-->|HTTP API| B["FastAPI<br/>Python service"]
-    B --> C["Zig + Clang + LLD<br/>ARM firmware"]
-    C --> D["Unicorn<br/>Cortex-M3 emulator"]
-    D <--> E["Blood WebAssembly<br/>GPIO · ADC · I²C · SPI · DMA"]
-    E --> B
+    A["React + CodeMirror<br/>Workbench"] <-->|Local messages| B["JavaScript worker<br/>CPU controller and debugger"]
+    B --> C["WebAssembly Clang + LLD<br/>ARM firmware"]
+    B <--> D["WebAssembly Unicorn<br/>Cortex-M3 emulator"]
+    B --> E["WebAssembly Capstone<br/>Disassembler"]
+    B <--> F["Blood WebAssembly<br/>STM32 peripherals"]
+    A --> F
+    B --> G["JavaScript<br/>Cube and firmware tools"]
 ```
 
-### Option 1 · Frontend development on macOS, Windows, or Linux
+### Performance
 
-Install Docker with Compose, [Node.js](https://nodejs.org/) 24, and npm.
+Chromium on the same development Mac tested the same ARM sample for 1200 ms of virtual time. Each table entry shows the median of five fresh browser contexts. Startup includes the time to load the firmware and initialize the simulator. The source startup test uses three fresh contexts and includes the initial HAL compile.
 
-From the repository root, start the backend.
+| Test | Previous Pyodide build | JavaScript + Blood | Improvement |
+| --- | ---: | ---: | ---: |
+| Static build size | 44.93 MiB | 32.77 MiB | 27% smaller |
+| Prebuilt firmware startup | 1252.7 ms | 66.4 ms | 18.9× faster |
+| 1200 ms firmware run | 416.0 ms | 298.5 ms | 1.4× faster |
+| Cold HAL source compile and startup | 4651.7 ms | 3310.5 ms | 1.41× faster |
+
+Results depend on the machine, browser, firmware, and network. See the [runtime guide](experiments/browser-runtime/README.md) for reproduction steps and verification results.
+
+## Developer setup
+
+Install Node.js 22.12 or later and npm. One command installs the workspace dependencies.
 
 ```sh
-docker compose up -d --build
-```
-
-In a second terminal, start the Vite development server.
-
-```sh
-cd web
 npm ci
 npm run dev
 ```
 
-Open the URL that Vite shows (usually `http://localhost:5173`). Vite forwards requests for `/api` to port 3000. The frontend updates when you change its source.
+Open the URL Vite shows (usually http://127.0.0.1:5173). Vite updates the web interface when you change its source. Restart the development server after changes to the simulator or compiler modules.
 
-After a Python or Dockerfile change, use `docker compose up -d --build` to rebuild the backend.
-
-### Option 2 · Full development on Linux or WSL2
-
-Install Python 3.12 with `venv`, the Linux `libseccomp2` package, Node.js 24, and npm. On Windows, use Windows Subsystem for Linux 2 (WSL2) for the Python service.
-
-From the repository root, create a Python environment and install the dependencies.
+To create a production static build, run:
 
 ```sh
-python3.12 -m venv .venv
-.venv/bin/python -m pip install -r requirements.txt
-```
-
-Build the web interface.
-
-```sh
-cd web
-npm ci
 npm run build
-cd ..
+npm start
 ```
 
-Start the Python service.
-
-```sh
-.venv/bin/python -m uvicorn server:app --host 127.0.0.1 --port 3000 --no-access-log
-```
-
-Open [http://127.0.0.1:3000](http://127.0.0.1:3000). Use one Uvicorn worker because the server stores board sessions in memory.
-
-For frontend development, run `cd web && npm run dev` in a second terminal.
+The production files are in `web/dist-browser/`. See the [static build guide](experiments/browser-app/README.md) for Cloudflare deployment details.
 
 ### Project structure
 
 | Path | Function |
 | --- | --- |
 | [`web/src/`](web/src/) | React workbench, breadboard, and UI controls |
-| [`server.py`](server.py) | FastAPI routes and emulator sessions |
-| [`engine/`](engine/) | Native compiler, firmware loader, CPU and peripherals |
+| [`engine/js/`](engine/js/) | CPU controller, firmware parser, peripherals, and project tools |
+| [`engine/blood/`](engine/blood/) | Blood source and the shared WebAssembly model |
 | [`engine/hal/`](engine/hal/) | STM32 HAL, CMSIS, and physical board export |
+| [`experiments/browser-compiler/`](experiments/browser-compiler/) | Clang and LLD build assets and compiler tests |
 | [`examples/`](examples/) | Firmware examples |
-| [`tests/`](tests/) | Integration tests and browser tests |
+| [`tests/`](tests/) | Integration tests, browser tests, and performance benchmark |
 | [`sample/`](sample/) | Example STM32 project files |
 
 ### Tests
 
-Run the Python tests on Linux or WSL2 from the repository root with the Python environment above.
+Run the engine, curriculum, and frontend tests from the repository root.
 
 ```sh
-.venv/bin/python -m unittest discover -s engine -t . -v
-.venv/bin/python -m unittest discover -s tests -v
-```
-
-Run the frontend tests after `npm ci`.
-
-```sh
-cd web
 npm test
-npm run build
+npm run test:compiler
 ```
 
-The Python example tests also use Node.js to read the lesson source.
-
-**Optional firmware test.** Install GNU Make, `arm-none-eabi-gcc`, and its binutils. From the repository root, run `.venv/bin/python tests/verify_gcc.py`. This test exports each HAL project, compiles it with GCC, and runs its ELF file in the simulator.
-
-**Optional browser tests.** Install Python Playwright and its Chromium browser.
+For browser tests, install Chromium once and start the built application in a separate terminal.
 
 ```sh
-.venv/bin/python -m pip install playwright
-.venv/bin/python -m playwright install chromium
+npx playwright install chromium
+npm run test:browser
 ```
 
-Start the simulator on port 3000. Run any of these scripts from the repository root.
+Use the `PINLAB_URL` environment variable to select a different local server. Run `npm run benchmark` to measure the simulator in Chromium.
 
-```sh
-.venv/bin/python tests/browser.py
-.venv/bin/python tests/browser_course.py
-.venv/bin/python tests/browser_cube.py
-.venv/bin/python tests/browser_appearance.py
-.venv/bin/python tests/browser_wiring.py
-.venv/bin/python tests/browser_breadboard.py
-```
-
-To use a different server address, set the `PINLAB_URL` environment variable.
+**Optional firmware test.** Install GNU Make, `arm-none-eabi-gcc`, and its binutils. Run `npm run test:gcc` to compile the exported projects and execute their ELF files in PinLab.
 
 ## Simulation reference
 
@@ -271,7 +223,7 @@ To use a different server address, set the `PINLAB_URL` environment variable.
 | Reset clock | 8 MHz HSI |
 | Flash | 64 KiB |
 | SRAM | 20 KiB |
-| Compiler and linker | Clang and LLD via Zig |
+| Compiler and linker | WebAssembly Clang and LLD |
 | Emulator | Unicorn |
 | Peripherals | GPIO, ADC1, USART1, TIM3 PWM, SysTick, I²C1, SPI1, DMA1 |
 | STM32 HAL | STM32F1 HAL v1.1.10 and CMSIS |
@@ -290,9 +242,9 @@ See the [engine reference](engine/README.md), [serial bus and DMA guide](engine/
 
 ## Privacy and hardware access
 
-Use PinLab as a local service for personal study. The browser stores project data locally. When you select **Run**, the browser sends the source to the local server. Cube tools also sends the selected configuration, firmware or archive to that server.
+PinLab keeps the source, firmware, circuit layout, and progress on your device. The browser downloads static files. It executes the C compiler and ARM emulator in a local web worker. Cube tools process the imported project or firmware in that worker.
 
-The compiler has resource and syscall limits. The emulator and debug parser execute in the server process. Use only projects from trusted sources. Keep the service private because its server has no authentication.
+The compiler uses a virtual filesystem. Project imports have file and size limits. Use firmware and projects from sources that you trust.
 
 Before you connect real hardware, disconnect the power. Use a series resistor with an LED. Pull I²C lines up to 3.3 V. Use a 3.3 V level-shift circuit for the HC-SR04 echo. Consult the [wiring instructions](engine/hal/README.md) and [flash instructions](engine/hal/FLASHING.md).
 

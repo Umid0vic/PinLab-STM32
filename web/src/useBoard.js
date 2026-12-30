@@ -1,4 +1,4 @@
-import { apiFetch, browserMode } from './api'
+import { apiFetch } from './api'
 import { useEffect, useRef, useState } from 'react'
 import { usePower } from './useBreadboard'
 import { signals, ledLevel } from './wiring'
@@ -10,7 +10,7 @@ async function post(path, payload) {
     body: JSON.stringify(payload),
   })
   if (!res.headers.get('Content-Type')?.includes('application/json'))
-    throw Error(browserMode ? 'Browser simulator unavailable. Run the program again.' : 'Simulator service unavailable. Restart the server and try again.')
+    throw Error('Browser simulator unavailable. Run the program again.')
   const body = await res.json()
   if (!res.ok)
     throw Error(

@@ -50,4 +50,4 @@ DMA progresses in bounded batches between CPU slices. The simulator models trans
 
 ## Verify the drivers
 
-Run `python -m unittest -v engine.test_buses` in the configured project environment. The tests include working C examples of DMA handle setup, IRQ handlers and callbacks. The engine's `tmp102` input takes a temperature in degrees Celsius and `mcp3008` takes an integer code. Set either to `None` to disconnect it. Each tick returns up to 256 new transactions under `bus`, with virtual milliseconds, the controller name and a description.
+Run `node --test tests/lessons.test.mjs` from the repository root. The tests include working C examples of DMA handle setup, IRQ handlers and callbacks. The engine's `tmp102` input takes a temperature in degrees Celsius and `mcp3008` takes an integer code. Set either to `null` to disconnect it. Each tick returns up to 256 new transactions under `bus`, with virtual milliseconds, the controller name and a description.

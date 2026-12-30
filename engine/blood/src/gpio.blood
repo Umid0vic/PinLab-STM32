@@ -1,6 +1,6 @@
 namespace pinlab_peripherals
 
-// Pure GPIO pin resolution from the STM32F103 model in engine/peripherals.py.
+// Pure GPIO pin resolution for the STM32F103 peripheral model.
 // Bus, timer, and ultrasonic overrides are applied separately by the simulator.
 @export("gpio_levels")
 pub fn gpio_levels(crl: u32, crh: u32, odr: u32, wired: u32, levels: u32, digital: u32) -> u32 {

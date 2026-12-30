@@ -16,16 +16,16 @@
 
 ## Program locally
 
-The cloud simulator cannot access your USB port. Extract the kit and run the following command using Python 3. The first command checks file size, vectors and the supplied digest, without touching a device.
+The cloud simulator cannot access your USB port. Extract the kit. Install Node.js 22.12 or later. Run the command below. This command checks the file size, vectors and SHA-256 digest. It does not access the device.
 
 ```sh
-python3 flash_bluepill.py bluepill.bin
+node flash_bluepill.mjs bluepill.bin
 ```
 
-When ready to overwrite flash, run the following command. The helper uses STM32_Programmer_CLI on PATH. Pass `--cli "/full/path/to/STM32_Programmer_CLI"` if necessary. On Windows use `py -3` and the path to the .exe.
+When you are ready to overwrite flash, run the command below. The helper uses STM32_Programmer_CLI on PATH. Use `--cli "/full/path/to/STM32_Programmer_CLI"` if necessary. On Windows, use the path to the .exe file.
 
 ```sh
-python3 flash_bluepill.py bluepill.bin --flash
+node flash_bluepill.mjs bluepill.bin --flash
 ```
 
 The command requests a write at 0x08000000, verification and reset. Check the programmer log for successful verification. Alternatively, open bluepill.hex in STM32CubeProgrammer, confirm its address, enable verification and choose Start Programming. Avoid changing option bytes or disabling protection. If connection fails, check power, GND, SWD pin order, BOOT0 and the probe serial number.
