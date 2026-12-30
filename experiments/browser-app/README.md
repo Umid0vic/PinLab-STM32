@@ -67,11 +67,11 @@ The experiment uses Unicorn.js under GPL-2.0. A public deployment distributes th
 
 ### Private Worker preview
 
-The optional [private preview Worker](private-preview-worker.mjs) checks HTTP Basic authentication before it serves each asset. The Worker does not compile or simulate firmware. It can use the existing Cloudflare Workers plan without a Zero Trust subscription.
+The optional [private preview Worker](private-preview-worker.mjs) shows a private sign-in form and checks a signed session cookie before it serves each asset. Direct HTTP Basic credentials also work. The Worker does not compile or simulate firmware. It can use the existing Cloudflare Workers plan without a Zero Trust subscription.
 
 Configure the static asset directory as `web/dist-browser`, bind it as `ASSETS`, and set `run_worker_first` to `true`. Disable the `workers.dev` and preview URLs. Set `PINLAB_PREVIEW_DIGEST` as a Worker secret. Its value is the lowercase SHA-256 digest of the complete `Authorization` header (`Basic ` followed by the base64 encoding of `username:password`). Use a long random password. Store credentials in a private local file.
 
-Deploy the Worker without routes first. Add the custom domain only after the secret exists. Check that unauthenticated requests to the page and the compiler and emulator assets return HTTP 401. Check that authenticated requests work. Authentication invokes the Worker for static asset requests and uses the account's existing request quota. The private preview makes no simulation API calls.
+Deploy the Worker without routes first. Add the custom domain only after the secret exists. Check that unauthenticated access to the root shows only the sign-in form. Check that unauthenticated requests to the compiler and emulator assets return HTTP 401. Check that an authenticated session can load the application. Authentication invokes the Worker for static asset requests and uses the account's existing request quota. The private preview makes no simulation API calls.
 
 The deployed browser experiment passed a live HAL sensor test and the Blood benchmark. The live test made 34 observed static requests and no simulator API requests.
 
