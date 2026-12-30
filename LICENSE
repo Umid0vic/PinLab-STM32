@@ -1,0 +1,33 @@
+PinLab STM32 — Source-Available License
+
+Copyright (c) 2026 Umid0vic. All rights reserved.
+
+Permission is granted to view the original PinLab STM32 materials and to
+make local copies solely for personal, non-commercial evaluation, study,
+and experimentation. Private modifications for those purposes are permitted.
+
+Without prior written permission from the copyright holder, you must not:
+
+- Sell, resell, license, rent, or otherwise commercially exploit the project
+  or any substantial portion of its original materials, modified or unchanged.
+- Use the original materials to provide a commercial product or service.
+- Redistribute, republish, or publicly distribute copies or derivative works
+  of the original materials, except as expressly permitted by GitHub's Terms
+  of Service or applicable law.
+- Remove or alter copyright notices or claim authorship of the original work.
+
+GitHub's Terms of Service permit certain uses of content within GitHub,
+including public repository forks. This license does not restrict rights
+that those terms grant or that applicable law protects. A fork does not grant
+additional permission for commercial use or distribution outside those rights.
+
+Third-party material remains subject to its own license terms. This license
+applies only to original PinLab STM32 material for which the copyright holder
+can grant rights. See engine/hal/SOURCES.md and the accompanying vendor
+licenses for the bundled STM32 HAL and CMSIS material.
+
+THE ORIGINAL MATERIALS ARE PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
+PARTICULAR PURPOSE, AND NONINFRINGEMENT. TO THE EXTENT PERMITTED BY LAW,
+THE COPYRIGHT HOLDER IS NOT LIABLE FOR CLAIMS, DAMAGES, OR OTHER LIABILITY
+ARISING FROM USE OF THE ORIGINAL MATERIALS.
